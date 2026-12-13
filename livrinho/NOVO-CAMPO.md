@@ -59,7 +59,7 @@ As fontes Inter e Spectral (Google Fonts) ficam em `livrinho/fonts/`.
 - `web/public/` guarda os mapas e ícones de um campo por vez.
 
 ## Relevo
-- O Guariroba usa o MDT 2023 do IGC-SP, de 1 m, folha `f23_mdt_b7` (Instituto Geográfico e Cartográfico de SP). Campo em outra folha ou estado: procurar primeiro o levantamento a laser do estado ou da prefeitura.
+- O Guariroba usa o MDT 2023 do IGC-SP, de 1 m, folha `f23_mdt_b7` (Instituto Geográfico e Cartográfico de SP). Campo em outra folha ou estado: ver [FONTES.md](FONTES.md), que lista outros estados e países (não testados).
 - Dado de satélite de 30 m não serve: tem um ponto por green.
 - A malha tem de estar em UTM, no fuso do campo. O fuso, o hemisfério e as jardas por pixel são calculados pela foto.
 

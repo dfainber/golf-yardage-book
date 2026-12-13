@@ -73,7 +73,9 @@ Para outro campo, procure nelas os dados do seu e leia os termos de cada uma.
 |---|---|
 | Contorno, greens, bancas | [OpenStreetMap](https://www.openstreetmap.org/copyright); para buscar um campo, [overpass turbo](https://overpass-turbo.eu/) |
 | Imagem aérea | [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) |
-| Relevo de 1 m | [IGC-SP](https://www.igc.sp.gov.br/), só no estado de São Paulo. Em outro lugar, procure o levantamento a laser do estado ou da prefeitura |
+| Relevo de 1 m | [IGC-SP](https://www.igc.sp.gov.br/), só no estado de São Paulo |
 | Cartão | O próprio clube |
+
+Para outros estados e países, a lista está em [livrinho/FONTES.md](livrinho/FONTES.md), quase toda ainda sem teste.
 
 Contorno do campo: © OpenStreetMap contributors (ODbL).

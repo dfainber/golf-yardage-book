@@ -4,8 +4,7 @@ const css = `
 .mark.under { border-color: #c2500a; border-radius: 50%; }
 .mark.over { border-color: #0f3d2e; border-radius: 4px; }
 .mark i { display: grid; place-items: center; width: 100%; height: 100%; box-sizing: border-box; border: inherit; border-radius: inherit; font-style: normal; }
-.mark.x2, .mark.x3, .mark.x3 i { padding: 1px; }
-.mark.x3 { font-size: 16px; }
+.mark.x2 { padding: 1px; }
 #fed { width: min(460px, 94vw); max-height: 94dvh; overflow: auto; box-sizing: border-box; margin: auto; padding: 16px; border: 0; border-radius: 20px; background: #fdf9ea; color: #0f3d2e; font: 500 16px/1.35 system-ui, sans-serif; }
 #fed::backdrop { background: #0009; }
 #fed h2 { margin: 0 0 8px; font-size: 20px; }
@@ -37,10 +36,10 @@ const css = `
 export const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const firstName = (name) => String(name ?? '').trim().split(/\s+/)[0].slice(0, 8);
 
-/** As on paper: one box per stroke over par, one circle per stroke under, never more than three. */
+/** As on paper: a box for a bogey, two for anything worse; a circle for a birdie, two for anything better. */
 export function shape(score, par) {
   if (typeof score !== 'number' || !score || score === par) return { kind: '', times: 0 };
-  return { kind: score < par ? 'under' : 'over', times: Math.min(3, Math.abs(score - par)) };
+  return { kind: score < par ? 'under' : 'over', times: Math.min(2, Math.abs(score - par)) };
 }
 export function mark(score, par) {
   const { kind, times } = shape(score, par), inner = Math.max(0, times - 1);
@@ -79,6 +78,12 @@ export function rename(people, key, name, players) {
   return now;
 }
 
+/** Remembered players to offer under a field: while typing, only the names or numbers that match. */
+export function suggest(players, taken, typed = '') {
+  const plain = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), q = plain(typed.trim());
+  return players.filter((p) => !taken.some((name) => same(p.name, name)) && (!q || p.id.startsWith(q) || plain(p.name).split(/\s+/).some((_, i, words) => words.slice(i).join(' ').startsWith(q)))).slice(0, 6);
+}
+
 /** Fields for the player and the marker, used by the new round and by the sending screen. */
 export function peopleFields(people) {
   const field = (key, label) => `<label>${label}<input name="${key}" value="${esc(people[key])}" autocomplete="off" maxlength="40"></label>`;
@@ -92,13 +97,13 @@ export function peopleFields(people) {
 export function wirePeople(root, people, changed) {
   let now = { ...NOBODY, ...people };
   const { players } = memory(), input = (key) => root.querySelector(`.people [name="${key}"]`);
-  const chips = () => {
+  const chips = (typing) => {
     for (const key of ['me', 'marks']) {
-      const others = players.filter((p) => ![now.me, now.marks].some((name) => same(p.name, name))).slice(0, 6);
+      const others = suggest(players, [now.me, now.marks], typing === key || typing === IDS[key] ? now[typing] : '');
       root.querySelector(`[data-for="${key}"]`).innerHTML = others.map((p) => `<button type="button" data-name="${esc(p.name)}">${esc(p.name)}</button>`).join('') + (key === 'marks' && now.marks ? '<button type="button" data-name="">Sem marcador</button>' : '');
     }
   };
-  const show = (typing) => { for (const key of ['me', 'meId', 'marks', 'markerId', 'marker']) if (key !== typing) input(key).value = now[key]; chips(); };
+  const show = (typing) => { for (const key of ['me', 'meId', 'marks', 'markerId', 'marker']) if (key !== typing) input(key).value = now[key]; chips(typing); };
   for (const key of ['me', 'meId', 'marks', 'markerId', 'marker']) {
     input(key).addEventListener('input', (e) => { const value = e.target.value.trim(); now = IDS[key] ? rename(now, key, value, players) : { ...now, [key]: value }; show(key); changed(now); });
   }
@@ -146,7 +151,7 @@ export function cardImage({ club, date, tee, par, mine, theirs, people }) {
   const scores = (label, list) => {
     line(label, list.map((v) => v || ''), y, 84, (v, x, cy, k) => {
       const total = k === 9 || k >= 19, s = total ? { times: 0 } : shape(v, par[k < 9 ? k : k - 1]);
-      write(v, x, cy, total ? 34 : s.times === 3 ? 24 : 30, '#000', 'center', 700);
+      write(v, x, cy, total ? 34 : 30, '#000', 'center', 700);
       g.lineWidth = 2.5; g.strokeStyle = s.kind === 'under' ? '#c2500a' : '#0f3d2e';
       for (let n = 0; n < s.times; n++) { const r = 25 - n * 5; g.beginPath(); if (s.kind === 'under') g.arc(x, cy, r, 0, 7); else g.rect(x - r, cy - r, 2 * r, 2 * r); g.stroke(); }
     });

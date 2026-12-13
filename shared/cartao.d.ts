@@ -10,6 +10,7 @@ export function addCardStyle(): void;
 export function lastPeople(): Required<People>;
 export function rememberPeople(people: People): void;
 export function rename(people: People, key: 'me' | 'marks' | 'marker', name: string, players: Player[]): People;
+export function suggest(players: Player[], taken: string[], typed?: string): Player[];
 export function peopleFields(people: People): string;
 export function wirePeople(root: HTMLElement, people: People, changed: (people: People, picked?: string) => void): void;
 export function cardText(card: Card): string;

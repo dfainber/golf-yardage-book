@@ -1,4 +1,5 @@
 """Static files on localhost, the Cloudflare tunnel is in front: serve.py <folder> [port]."""
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 from functools import partial
@@ -23,14 +24,20 @@ class Handler(SimpleHTTPRequestHandler):
     def list_directory(self, path):
         self.send_error(404)
 
+    def place(self):
+        """The city Cloudflare guesses from the network ("Add visitor location headers"); empty without it."""
+        city, state, country = (re.sub(r"[^\w .'-]", "", self.headers.get(h, "").encode("latin-1", "ignore").decode("utf-8", "ignore"))[:40].strip() for h in ("Cf-Ipcity", "Cf-Region-Code", "Cf-Ipcountry"))
+        return f"{city}, {state if country == 'BR' else country}" if city else ""
+
     def do_POST(self):
-        """/conta, the visit counter: keeps the day and one known word, nothing about who sent it."""
+        """/conta, the visit counter: keeps the day, one known word and, for a phone's first visit of the week, its city."""
         size = self.headers.get("Content-Length", "")
         word = self.rfile.read(int(size)).decode("ascii", "replace") if self.path == "/conta" and size.isdecimal() and int(size) < 100 else ""
         if word not in {"abriu", "primeira", *(p.name for p in Path(self.directory, "pdfs").glob("*.pdf"))}: return self.send_error(400)
         if COUNT.stat().st_size < MAX_COUNT:
             day = datetime.now(timezone(timedelta(hours=-3))).date()  # Brasília; Brazil has no summer time
-            with COUNT.open("a", encoding="ascii", newline="\n") as f: f.write(f"{day} {word}\n")
+            city = self.place() if word == "primeira" else ""
+            with COUNT.open("a", encoding="utf-8", newline="\n") as f: f.write(f"{day} {word} {city}".rstrip() + "\n")
         self.send_response(204)
         self.end_headers()
 

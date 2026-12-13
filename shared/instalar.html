@@ -76,6 +76,21 @@
   });
   el('just-look').addEventListener('click', () => { el('install').hidden = true; try { sessionStorage.setItem('install', 'later'); } catch { /* asks again */ } });
 
+  // Visit counter: tells our own server "opened", or "first time this week on this phone". No id, no cookie; offline it is not counted.
+  const count = () => {
+    if (testing || navigator.webdriver || document.visibilityState !== 'visible') return;
+    try {
+      const day = new Date(), today = day.toDateString();
+      day.setDate(day.getDate() - (day.getDay() + 6) % 7);
+      const monday = day.toDateString(), first = localStorage.getItem('week') !== monday;
+      if (sessionStorage.getItem('counted') === today) return; // a reload is not another visit
+      sessionStorage.setItem('counted', today);
+      fetch('/conta', { method: 'POST', body: first ? 'primeira' : 'abriu' }).then((r) => { if (!r.ok) throw r; localStorage.setItem('week', monday); }).catch(() => sessionStorage.removeItem('counted'));
+    } catch { /* no storage: not counted */ }
+  };
+  count();
+  document.addEventListener('visibilitychange', count); // kept open since yesterday, or opened with no signal
+
   if ('serviceWorker' in navigator) {
     const updating = !!navigator.serviceWorker.controller;
     {{REGISTER}}

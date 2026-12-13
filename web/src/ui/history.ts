@@ -64,7 +64,7 @@ export async function showHistory(app: HTMLElement, message = ''): Promise<void>
       ${rounds.length || Object.keys(notes).length ? '<button id="backup">Guardar cópia</button>' : ''}
       <label class="button">Restaurar cópia<input id="restore" type="file" accept=".txt,.json,text/plain,application/json"></label>
       <p id="backup-message" role="status">${message}</p></section>
-    <p class="version">Versão de ${__VERSION__}</p>`;
+    <p class="version">Versão de ${__VERSION__}<br>Contamos só quantas vezes o app é aberto, sem saber por quem.</p>`;
 
   offline(app.querySelector('#offline')!, FILES());
   app.querySelector('#to-install')?.addEventListener('click', () => install?.());

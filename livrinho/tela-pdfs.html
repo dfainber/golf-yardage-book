@@ -24,4 +24,8 @@ section b { display: block; font-size: 16px; }
 <p>18 buracos, um livro para cada tee. O da gráfica já vem montado em folhas A3.</p>
 {{LIST}}
 <a class="back" href="../">Voltar ao livro</a>
+<p><small>Contamos só quantas vezes o livro é aberto e cada PDF é baixado, sem saber por quem.</small></p>
+<script>
+for (const a of document.querySelectorAll('section a')) a.addEventListener('click', () => navigator.webdriver || navigator.sendBeacon('/conta', a.getAttribute('href')));
+</script>
 </html>

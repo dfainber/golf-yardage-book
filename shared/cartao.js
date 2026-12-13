@@ -1,0 +1,204 @@
+// Score card pieces shared by the GPS app (imported) and the yardage book (pasted in by livrinho/tela.py): marks, who marks whom, and the screen to type the round at the federation.
+const css = `
+.mark { display: inline-grid; place-items: center; width: 34px; height: 34px; box-sizing: border-box; border: 2px solid transparent; font-size: 20px; font-weight: 600; line-height: 1; }
+.mark.under { border-color: #c2500a; border-radius: 50%; }
+.mark.over { border-color: #0f3d2e; border-radius: 4px; }
+.mark i { display: grid; place-items: center; width: 100%; height: 100%; box-sizing: border-box; border: inherit; border-radius: inherit; font-style: normal; }
+.mark.x2, .mark.x3, .mark.x3 i { padding: 1px; }
+.mark.x3 { font-size: 16px; }
+#fed { width: min(460px, 94vw); max-height: 94dvh; overflow: auto; box-sizing: border-box; margin: auto; padding: 16px; border: 0; border-radius: 20px; background: #fdf9ea; color: #0f3d2e; font: 500 16px/1.35 system-ui, sans-serif; }
+#fed::backdrop { background: #0009; }
+#fed h2 { margin: 0 0 8px; font-size: 20px; }
+#fed h2 + p, #fed p { margin: 8px 0; }
+#fed h3 { margin: 20px 0 0; font-size: 18px; }
+#fed [hidden] { display: none; }
+#fed label { display: block; margin-top: 8px; font-size: 14px; font-weight: 600; }
+#fed input { display: block; width: 100%; min-height: 44px; box-sizing: border-box; margin-top: 2px; padding: 8px 12px; border: 2px solid #0f3d2e80; border-radius: 10px; background: #fff; color: #000; font: inherit; font-size: 17px; }
+#fed hr { margin: 16px 0; border: 0; border-top: 2px solid #0f3d2e33; }
+#fed dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; }
+#fed dd { margin: 0; font-weight: 700; }
+#fed ol { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; margin: 12px 0; padding: 0; list-style: none; text-align: center; }
+#fed li { border-radius: 6px; background: #fff; font-size: 22px; font-weight: 700; line-height: 1.3; padding-bottom: 2px; }
+#fed li small { display: block; background: #0f3d2e; color: #fdf9ea; border-radius: 6px 6px 0 0; font-size: 12px; }
+#fed button, #fed .go-fed { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; box-sizing: border-box; margin-top: 8px; padding: 8px; border: 2px solid #0f3d2e; border-radius: 12px; background: #fff; color: #0f3d2e; font: inherit; font-weight: 700; text-decoration: none; }
+#fed .send { background: #f07f1e; border-color: #f07f1e; color: #000; font-size: 18px; }
+.people { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.people p { margin: 0; font-size: 14px; }
+.people [hidden] { display: none; }
+.people .both { display: grid; grid-template-columns: 1.7fr 1fr; gap: 8px; align-items: end; }
+.people label, #fed .people label { display: block; margin: 0; font-size: 14px; font-weight: 600; }
+.people input:not([type="radio"]) { min-height: 48px; margin-top: 2px; padding: 8px 10px; font-size: 18px; }
+.people .chips, #fed .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.people .chips button, #fed .chips button { width: auto; min-height: 44px; margin: 0; padding: 4px 14px; border-width: 1px; border-radius: 22px; font-size: 15px; }
+.people summary { min-height: 32px; font-size: 14px; text-decoration: underline; cursor: pointer; }
+#fed .shut { background: #0f3d2e; color: #fdf9ea; }`;
+
+/** Names come from people: never straight into HTML. */
+export const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const firstName = (name) => String(name ?? '').trim().split(/\s+/)[0].slice(0, 8);
+
+/** As on paper: one box per stroke over par, one circle per stroke under, never more than three. */
+export function shape(score, par) {
+  if (typeof score !== 'number' || !score || score === par) return { kind: '', times: 0 };
+  return { kind: score < par ? 'under' : 'over', times: Math.min(3, Math.abs(score - par)) };
+}
+export function mark(score, par) {
+  const { kind, times } = shape(score, par), inner = Math.max(0, times - 1);
+  return `<span class="mark ${kind} x${times}">${'<i>'.repeat(inner)}${score || ''}${'</i>'.repeat(inner)}</span>`;
+}
+
+export function addCardStyle() {
+  if (document.getElementById('card-style')) return;
+  const style = document.createElement('style');
+  style.id = 'card-style'; style.textContent = css;
+  document.head.prepend(style); // each app's own rules win
+}
+
+const NOBODY = { me: '', meId: '', marks: '', marker: '', markerId: '', email: '' };
+const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const memory = () => { try { return { last: {}, players: [], ...JSON.parse(localStorage.getItem('people')) }; } catch { return { last: {}, players: [] }; } };
+
+/** Names of the last round, to start the next one with. */
+export const lastPeople = () => ({ ...NOBODY, ...memory().last });
+
+/** Keeps the names on this phone: the last round's, and everybody who has played, latest first. */
+export function rememberPeople(people) {
+  let { players } = memory();
+  const add = (name, id) => { if (name) players = [{ name, id: id || players.find((p) => same(p.name, name))?.id || '' }, ...players.filter((p) => !same(p.name, name))]; };
+  add(people.marker, people.markerId); add(people.marks, people.marker ? '' : people.markerId); add(people.me, people.meId);
+  try { localStorage.setItem('people', JSON.stringify({ last: people, players: players.slice(0, 30) })); } catch { /* no storage: typed again next time */ }
+}
+
+const IDS = { me: 'meId', marks: 'markerId', marker: 'markerId' };
+/** A name was typed or picked: its number comes along, and never stays with somebody else. */
+export function rename(people, key, name, players) {
+  const id = IDS[key], now = { ...people, [key]: name }, known = players.find((p) => same(p.name, name));
+  if (key === 'marks' && now.marker) return now; // the number is the other person's
+  if (known?.id) now[id] = known.id;
+  else if (!name || players.some((p) => p.id && p.id === now[id])) now[id] = '';
+  return now;
+}
+
+/** Fields for the player and the marker, used by the new round and by the sending screen. */
+export function peopleFields(people) {
+  const field = (key, label) => `<label>${label}<input name="${key}" value="${esc(people[key])}" autocomplete="off" maxlength="40"></label>`;
+  return `<div class="people">
+    <div class="both">${field('me', 'Seu nome')}${field('meId', 'Nº Federação')}</div><div class="chips" data-for="me"></div>
+    <div class="both">${field('marks', 'Marcador')}${field('markerId', 'Nº Federação')}</div><div class="chips" data-for="marks"></div>
+    <p>Você marca o score dele e ele marca o seu.</p>
+    <details ${people.marker ? 'open' : ''}><summary>Quem marca você é outra pessoa?</summary>${field('marker', 'Nome de quem marca você (o nº acima é dele)')}</details></div>`;
+}
+/** `changed` gets the names, and the key when a remembered player was picked. */
+export function wirePeople(root, people, changed) {
+  let now = { ...NOBODY, ...people };
+  const { players } = memory(), input = (key) => root.querySelector(`.people [name="${key}"]`);
+  const chips = () => {
+    for (const key of ['me', 'marks']) {
+      const others = players.filter((p) => ![now.me, now.marks].some((name) => same(p.name, name))).slice(0, 6);
+      root.querySelector(`[data-for="${key}"]`).innerHTML = others.map((p) => `<button type="button" data-name="${esc(p.name)}">${esc(p.name)}</button>`).join('') + (key === 'marks' && now.marks ? '<button type="button" data-name="">Sem marcador</button>' : '');
+    }
+  };
+  const show = (typing) => { for (const key of ['me', 'meId', 'marks', 'markerId', 'marker']) if (key !== typing) input(key).value = now[key]; chips(); };
+  for (const key of ['me', 'meId', 'marks', 'markerId', 'marker']) {
+    input(key).addEventListener('input', (e) => { const value = e.target.value.trim(); now = IDS[key] ? rename(now, key, value, players) : { ...now, [key]: value }; show(key); changed(now); });
+  }
+  root.querySelectorAll('[data-for]').forEach((list) => list.addEventListener('click', (e) => {
+    const name = e.target.closest('[data-name]')?.dataset.name, key = list.dataset.for;
+    if (name === undefined) return;
+    if (!name) now = { ...now, marker: '' };
+    now = rename(now, key, name, players); show(); changed(now, key);
+  }));
+  chips();
+}
+
+const sum = (list) => list.reduce((a, b) => a + (typeof b === 'number' ? b : 0), 0);
+
+const person = (name, id) => `${name || '–'}${id ? ` (nº ${id})` : ''}`;
+/** The card as text, for the e-mail. */
+export function cardText({ club, date, tee, mine, theirs, people }) {
+  const nine = (list, from) => `${list.slice(from, from + 9).map((s) => s || '-').join(' ')} = ${sum(list.slice(from, from + 9)) || '-'}`;
+  const card = (who, list) => [who, `Ida: ${nine(list, 0)}`, `Volta: ${nine(list, 9)}`, `Total: ${sum(list) || '-'}`, ''];
+  return [club.name, `Data: ${date}`, `Tee: ${tee}`, 'Volta para Handicap: Sim', '', ...card(`Jogador: ${person(people.me, people.meId)}`, mine),
+    `Marcador: ${person(people.marker || people.marks, people.markerId)}`, ...(people.marks ? ['', ...card(`Score de ${people.marks}`, theirs)] : [])].join('\n').trim();
+}
+
+/** The whole card as a picture: to send to the marker or attach at the federation. */
+export function cardImage({ club, date, tee, par, mine, theirs, people }) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), W = 1600, rows = people.marks ? 2 : 1, H = 470 + rows * 84;
+  c.width = W; c.height = H;
+  const font = (size, weight = 600) => { g.font = `${weight} ${size}px system-ui, sans-serif`; };
+  const write = (text, x, y, size, color = '#0f3d2e', align = 'center', weight = 600, max) => { font(size, weight); g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(text, x, y, max); };
+  g.fillStyle = '#fdf9ea'; g.fillRect(0, 0, W, H); g.fillStyle = '#0f3d2e'; g.fillRect(0, 0, W, 110);
+  write(club.name.toUpperCase(), 45, 55, 40, '#f07f1e', 'left', 700); write(`${date} · tee ${tee}`, W - 45, 55, 32, '#fdf9ea', 'right');
+  const X = [45, 275]; // left edges: label, 9 holes, out, 9 holes, in, total
+  for (let k = 0; k < 21; k++) X.push(X[k + 1] + (k === 9 || k === 19 ? 76 : k === 20 ? 84 : 58));
+  const mid = (k) => (X[k + 1] + X[k + 2]) / 2; // k: 0-8 out, 9 = out total, 10-18 in, 19 = in total, 20 = total
+  const line = (label, cells, y, h, paint) => {
+    write(label, X[0] + 10, y + h / 2, 26, '#0f3d2e', 'left', 700, 210);
+    const all = [...cells.slice(0, 9), sum(cells.slice(0, 9)) || '', ...cells.slice(9), sum(cells.slice(9)) || '', sum(cells) || ''];
+    all.forEach((v, k) => { if (k === 9 || k >= 19) { g.fillStyle = '#0f3d2e14'; g.fillRect(X[k + 1], y, X[k + 2] - X[k + 1], h); } paint(v, mid(k), y + h / 2, k); });
+    g.strokeStyle = '#0f3d2e55'; g.lineWidth = 2; g.strokeRect(X[0], y, X[22] - X[0], h);
+  };
+  let y = 140;
+  g.fillStyle = '#0f3d2e'; g.fillRect(X[0], y, X[22] - X[0], 50); write('Buraco', X[0] + 10, y + 25, 26, '#fdf9ea', 'left', 700);
+  [...Array(9).keys()].map((i) => i + 1).concat('Ida', [...Array(9).keys()].map((i) => i + 10), 'Volta', 'Total').forEach((v, k) => write(v, mid(k), y + 25, 24, '#fdf9ea'));
+  y += 50; line('Par', par, y, 50, (v, x, cy) => write(v, x, cy, 24)); y += 50;
+  const scores = (label, list) => {
+    line(label, list.map((v) => v || ''), y, 84, (v, x, cy, k) => {
+      const total = k === 9 || k >= 19, s = total ? { times: 0 } : shape(v, par[k < 9 ? k : k - 1]);
+      write(v, x, cy, total ? 34 : s.times === 3 ? 24 : 30, '#000', 'center', 700);
+      g.lineWidth = 2.5; g.strokeStyle = s.kind === 'under' ? '#c2500a' : '#0f3d2e';
+      for (let n = 0; n < s.times; n++) { const r = 25 - n * 5; g.beginPath(); if (s.kind === 'under') g.arc(x, cy, r, 0, 7); else g.rect(x - r, cy - r, 2 * r, 2 * r); g.stroke(); }
+    });
+    y += 84;
+  };
+  scores(people.me || 'Jogador', mine); if (people.marks) scores(people.marks, theirs);
+  const marker = people.marker || people.marks; y += 96;
+  for (const [x, who] of [[45, `Jogador: ${people.me || ''}${people.meId ? ` (nº ${people.meId})` : ''}`], [830, `Marcador: ${marker || ''}${people.markerId ? ` (nº ${people.markerId})` : ''}`]]) { g.fillStyle = '#0f3d2e'; g.fillRect(x, y, 725, 2); write(who, x, y + 26, 24, '#0f3d2e', 'left', 600, 725); }
+  write('Para conferência. O cartão oficial é o da Federação ou o do torneio.', W / 2, H - 28, 22);
+  return c;
+}
+
+/** Who marks whom, and the round ready to be typed at my.cbgolfe.com.br. `save` gets the names as they change; `done` runs when it closes. */
+export function openFederation({ club, date, tee, par, mine, theirs, people, save, done }) {
+  addCardStyle();
+  document.getElementById('fed')?.remove();
+  const box = document.createElement('dialog'), card = { club, date, tee, par, mine, theirs };
+  let now = { ...NOBODY, ...people };
+  const missing = mine.filter((s) => !s).length, half = (from) => mine.slice(from, from + 9);
+  box.id = 'fed'; box.setAttribute('aria-labelledby', 'fed-title');
+  box.innerHTML = `<h2 id="fed-title">Jogadores</h2>${peopleFields(now)}<hr>
+    <h2>Enviar o cartão</h2>${missing ? `<p><b>${missing === 1 ? 'Falta 1 buraco' : `Faltam ${missing} buracos`}</b> no seu score.</p>` : ''}
+    <button class="send" type="button">Enviar cartão em imagem</button><p>WhatsApp, e-mail ou outro app do celular.</p>
+    <label>E-mail de quem recebe (fica guardado)<input name="email" type="email" inputmode="email" autocomplete="off" maxlength="80" value="${esc(now.email)}"></label>
+    <a class="go-fed mail">Escrever e-mail com o score</a><p>Abre o seu e-mail com tudo escrito. Confira e toque em enviar.</p><hr>
+    <h2>Lançar na Federação</h2>
+    <a class="go-fed" href="https://my.cbgolfe.com.br" target="_blank" rel="noopener noreferrer">Abrir my.cbgolfe.com.br</a>
+    <h3>1. Antes de jogar</h3><p>Em <b>Cartões</b>, toque em <b>Registrar Novo Cartão</b>:</p>
+    <dl><dt>Data</dt><dd>${esc(date)}</dd><dt>Horário</dt><dd>o da sua saída</dd><dt>Campo</dt><dd>${esc(club.name)}</dd><dt>Tee</dt><dd>${esc(tee)}</dd><dt>Buracos</dt><dd>18</dd><dt>Volta para Handicap</dt><dd>Sim</dd></dl>
+    <h3>2. Marcador</h3><p class="who"></p><button class="copy-id" type="button">Copiar o nº de filiação</button>
+    <h3>3. Score</h3><p>Em <b>Resultados</b>, digite buraco a buraco:</p>
+    <ol>${mine.map((s, i) => `<li><small>${i + 1}</small>${s || '–'}</li>`).join('')}</ol>
+    <p>${missing === 18 ? 'Os números aparecem aqui quando você marcar o cartão.' : `Ida ${sum(half(0)) || '–'} + volta ${sum(half(9)) || '–'} = <b>${sum(mine)}</b>${missing ? `. <b>${missing === 1 ? 'Falta 1 buraco' : `Faltam ${missing} buracos`}.</b>` : ''}`}</p>
+    ${mine.includes('X') ? '<p>X é bola levantada: confira com o clube como lançar.</p>' : ''}
+    <button class="picture" type="button">Cartão em imagem, para anexar</button>
+    <h3>4. Envio</h3><p>Em <b>Cartões</b>, toque em <b>Enviar</b>. Quem aprova é o clube.</p>
+    <button class="shut" type="button">Fechar</button>`;
+  const $ = (s) => box.querySelector(s);
+  const who = () => { $('.who').textContent = [now.marker || now.marks, now.markerId && `nº ${now.markerId}`].filter(Boolean).join(', ') || 'Preencha o nome e o número no começo desta tela.'; $('.mail').href = `mailto:${encodeURIComponent(now.email)}?subject=${encodeURIComponent(`Cartão ${club.name} ${date}${now.me ? ` - ${now.me}` : ''}`)}&body=${encodeURIComponent(cardText({ ...card, people: now }).replace(/\n/g, '\r\n'))}`; $('.copy-id').hidden = !now.markerId; $('.copy-id').textContent = 'Copiar o nº de filiação'; };
+  who();
+  const change = (names) => { now = { ...names, email: now.email }; who(); save(now); };
+  wirePeople(box, now, change);
+  $('[name=email]').addEventListener('input', (e) => { now = { ...now, email: e.target.value.trim() }; change(now); });
+  $('.copy-id').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(now.markerId); $('.copy-id').textContent = 'Copiado ✓'; } catch { $('.copy-id').textContent = 'Não consegui copiar'; }
+  });
+  box.querySelectorAll('.picture, .send').forEach((button) => button.addEventListener('click', () => cardImage({ ...card, people: now }).toBlob(async (blob) => {
+    const name = `cartao-${club.id}-${date.split('/').reverse().join('-')}.png`, file = new File([blob], name, { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (error) { if (error.name === 'AbortError') return; } }
+    const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  })));
+  $('.shut').addEventListener('click', () => box.close());
+  box.addEventListener('close', () => { box.remove(); rememberPeople(now); done(); });
+  document.body.append(box); box.showModal(); box.scrollTop = 0;
+}

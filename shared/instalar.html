@@ -1,0 +1,114 @@
+<!-- Install card, shared by the GPS app and the yardage book. Only in the browser, never inside the installed app. /teste/ is this card alone, with a log on screen. -->
+<style>
+#install { position: fixed; inset: 0; z-index: 2; overflow: auto; display: grid; align-content: safe center; justify-items: center; gap: 12px; padding: 20px max(24px, calc(50vw - 200px)); box-sizing: border-box; background: #0f3d2e; color: #fdf9ea; text-align: center; font: 500 17px/1.3 system-ui, sans-serif; }
+#install[hidden], #install [hidden] { display: none !important; }
+#install img { width: 112px; height: 112px; border-radius: 25px; box-shadow: 0 0 0 1px #fdf9ea40; }
+#install h1 { margin: 0; font-size: 28px; }
+#install p { margin: 0; }
+#install button, #install .other { display: block; width: 100%; min-height: 52px; box-sizing: border-box; padding: 12px; border: 0; border-radius: 28px; background: none; color: inherit; font: inherit; cursor: pointer; }
+#install .main { background: #f07f1e; color: #000; font-size: 20px; font-weight: 700; }
+#install .other { border: 2px solid #fdf9ea; text-decoration: none; }
+#install .later { text-decoration: underline; }
+#install .link { padding: 8px; color: inherit; }
+#install ol { margin: 0; padding: 14px 16px 14px 40px; width: 100%; box-sizing: border-box; border-radius: 16px; background: #fdf9ea; color: #0f3d2e; text-align: left; }
+#install li + li { margin-top: 10px; }
+#install svg { vertical-align: -5px; }
+#install pre { width: 100%; box-sizing: border-box; margin: 0; padding: 12px; border-radius: 12px; background: #fff; color: #000; text-align: left; font: 13px/1.4 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+</style>
+<div id="install" role="dialog" aria-modal="true" aria-labelledby="install-title" hidden>
+  <img src="/icon-192.png" alt="">
+  <h1 id="install-title">{{NAME}}</h1>
+  <p>{{TEXT}}</p>
+  <p id="install-state" role="status" hidden></p>
+  <button class="main" id="do-install" hidden>Instalar</button>
+  <ol id="ios" hidden>
+    <li>Toque em <b>Compartilhar</b> <svg width="22" height="24" viewBox="0 0 22 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 9H3v13h16V9h-4M11 16V2M7 6l4-4 4 4"/></svg>. Se não aparecer, toque antes em <b>•••</b>.</li>
+    <li>Role a lista e escolha <b>Adicionar à Tela de Início</b> <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="18" height="18" rx="4"/><path d="M11 6.500v9M6.500 11h9"/></svg>.</li>
+    <li>Toque em <b>Adicionar</b>. Este ícone aparece na sua tela, como um app.</li>
+    <li>Abra uma vez pelo ícone, ainda com internet.</li>
+  </ol>
+  <ol id="menu" hidden>
+    <li>Abra o menu <b>⋮</b> do navegador.</li>
+    <li>Escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</li>
+  </ol>
+  <a class="other" id="chrome" hidden>Abrir no Chrome para instalar</a>
+  <p>Abriu dentro do WhatsApp ou do Instagram? Abra este link no <span id="browser">Chrome</span>.</p>
+  <button class="later" id="just-look">{{LATER}}</button>
+  {{EXTRA}}
+  <button class="other" id="copy-log" hidden>Copiar registro</button>
+  <pre id="install-log" hidden></pre>
+</div>
+<script>
+{
+  const el = (id) => document.getElementById(id), ua = navigator.userAgent, browser = matchMedia('(display-mode: browser)').matches && !navigator.standalone;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
+  const otherBrowser = android && (!!navigator.brave || /SamsungBrowser|EdgA|OPR|Firefox/.test(ua));
+  const testing = location.pathname.startsWith('/teste');
+  const log = (...what) => { el('install-log').textContent += `${(performance.now() / 1000).toFixed(1)}s ${what.join(' ')}\n`; }; // stays on this screen, nothing is sent
+  const state = (text) => { el('install-state').hidden = !text; el('install-state').textContent = text; };
+  const byHand = () => { el('menu').hidden = ios; el('chrome').hidden = !otherBrowser; };
+  let offer, late; // the browser hands over the right to show its own install prompt
+
+  const show = () => { el('install').hidden = false; };
+  if (browser) window.showInstall = show; // absent inside the installed app
+  let skipped = false;
+  try { skipped = sessionStorage.getItem('install') === 'later'; } catch { /* asks again */ }
+  if (testing || (browser && !skipped && ({{WHEN}}))) show();
+  el('ios').hidden = !ios;
+  el('do-install').hidden = ios;
+  if (ios) el('browser').textContent = 'Safari';
+  el('chrome').href = `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
+
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); offer = e; log('navegador ofereceu instalar:', (e.platforms || []).join(',')); });
+  addEventListener('appinstalled', () => { clearTimeout(late); log('INSTALADO'); state('Instalado ✓ Procure o ícone na tela inicial ou na lista de apps.'); el('do-install').hidden = el('menu').hidden = el('chrome').hidden = true; });
+  el('do-install').addEventListener('click', async () => {
+    log('tocou em Instalar; oferta:', offer ? 'sim' : 'não');
+    if (!offer) { state('Este navegador não ofereceu a instalação. Faça pelo menu:'); byHand(); return; }
+    const asked = offer; offer = undefined; // it can be used only once
+    try {
+      await asked.prompt();
+      const { outcome } = await asked.userChoice;
+      log('resposta:', outcome);
+      if (outcome !== 'accepted') return;
+      state('Instalando. Pode levar até um minuto…');
+      late = setTimeout(() => { log('60s sem confirmação'); state('O celular não confirmou a instalação. Se o ícone não apareceu, tente assim:'); byHand(); }, 60000);
+    } catch (error) { log('ERRO ao pedir:', error); state('O navegador recusou. Faça pelo menu:'); byHand(); }
+  });
+  el('just-look').addEventListener('click', () => { el('install').hidden = true; try { sessionStorage.setItem('install', 'later'); } catch { /* asks again */ } });
+
+  if ('serviceWorker' in navigator) {
+    const updating = !!navigator.serviceWorker.controller;
+    {{REGISTER}}
+    navigator.serviceWorker.ready.then(() => { log('pronto para usar sem internet'); navigator.storage?.persist?.().then((ok) => log('guardar sempre:', ok)); });
+    // an installed app comes back from the background without looking for a new version
+    let shown = 0;
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      shown = performance.now();
+      navigator.serviceWorker.getRegistration().then((r) => r?.update()).catch(() => { /* no signal: next time */ });
+    });
+    // a new version took over right after opening: show it now, not the next time
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (updating && !testing && performance.now() - shown < 15000) location.reload(); });
+  }
+
+  if (testing) {
+    el('install-log').hidden = el('copy-log').hidden = false;
+    el('just-look').hidden = true;
+    addEventListener('error', (e) => log('ERRO', e.message));
+    addEventListener('unhandledrejection', (e) => log('ERRO', e.reason));
+    document.addEventListener('visibilitychange', () => log('tela', document.visibilityState));
+    log(new Date().toISOString(), location.host);
+    log(ua);
+    log('marcas:', (navigator.userAgentData?.brands || []).map((b) => `${b.brand} ${b.version}`).join(', ') || '-', '| brave:', !!navigator.brave);
+    navigator.userAgentData?.getHighEntropyValues(['platformVersion', 'model', 'fullVersionList']).then((v) => log('aparelho:', v.model, '| Android', v.platformVersion, '|', (v.fullVersionList || []).map((b) => `${b.brand} ${b.version}`).join(', ')));
+    log('modo:', ['browser', 'standalone', 'fullscreen', 'minimal-ui'].filter((m) => matchMedia(`(display-mode: ${m})`).matches).join(','), '| seguro:', isSecureContext, '| worker:', 'serviceWorker' in navigator, '| evento de instalar:', 'onbeforeinstallprompt' in window);
+    for (const f of ['/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/icon-round.png']) fetch(f, { cache: 'no-store' }).then((r) => log(f, r.status, r.headers.get('content-type')), (e) => log('ERRO', f, e));
+    navigator.storage?.estimate?.().then((s) => log(`espaço: ${Math.round(s.usage / 1e6)} de ${Math.round(s.quota / 1e6)} MB`)); // a tiny quota means a private tab
+    setTimeout(() => { if (!offer) log('10s e o navegador NÃO ofereceu instalar'); }, 10000);
+    el('copy-log').addEventListener('click', async () => {
+      const text = el('install-log').textContent;
+      try { await navigator.clipboard.writeText(text); el('copy-log').textContent = 'Copiado ✓'; } catch { getSelection().selectAllChildren(el('install-log')); el('copy-log').textContent = 'Selecionado: copie o texto'; }
+    });
+  }
+}
+</script>

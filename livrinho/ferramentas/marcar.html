@@ -1,0 +1,45 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Marcar tees e pedras</title>
+<style>
+:root{--ink:#0f3d2e;--paper:#fdf9ea;--or:#c9560a}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+header{position:sticky;top:0;z-index:2;background:var(--ink);color:var(--paper);padding:10px 18px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+header b{margin-right:8px}button{font:inherit;padding:7px 13px;border-radius:8px;border:2px solid transparent;cursor:pointer;background:#e7ead8;color:var(--ink)}
+button[aria-pressed=true]{border-color:#f07f1e;box-shadow:0 0 0 2px #f07f1e}button i{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid #0006;margin-right:6px;vertical-align:-1px}
+#copy{margin-left:auto;background:#f07f1e;color:#201000;font-weight:600}
+main{max-width:1440px;margin:auto;padding:14px 18px 60px}h2{font:500 30px Georgia,serif;margin:34px 0 2px}p{margin:4px 0 10px}.miss{color:var(--or);font-weight:600}
+.v{position:relative;margin:0 0 10px;overflow:hidden;border-radius:8px;cursor:crosshair}.v img{width:100%;display:block}.v svg{position:absolute;inset:0;width:100%;height:100%}
+.list{font-size:15px}textarea{width:100%;height:120px;font:14px monospace}
+</style>
+<header><b>Marcar:</b><span id="tools"></span><button id="undo">Desfazer</button><button id="copy">Copiar para o chat</button></header>
+<main><p>Escolha a cor em cima e clique no centro do tee, na foto. <b>Para apagar uma marca, clique em cima dela.</b> Em cada buraco, a primeira foto é a área dos tees e a segunda é o buraco inteiro. A jogada vai sempre da esquerda para a direita.</p>
+<p>Círculo cheio: tee que eu vi na foto. Círculo tracejado: posição que calculei pelo cartão. Se um dos cheios estiver errado, é só marcar de novo por cima. Tee que não existe mais ou dúvida, me fale no chat.</p>
+<div id="holes"></div><h2>Suas marcações</h2><p>Ficam salvas neste navegador. Se o botão de copiar falhar, copie daqui.</p><textarea id="out" readonly></textarea></main>
+<script>
+/*DATA*/
+const C={azul:'#3f86d6',branco:'#ffffff',amarelo:'#f5d22f',vermelho:'#e23b45',pedra:'#b0a08c',drop:'#ff8a2a'},MANY=['pedra','drop'];let cur='azul',marks=KNOWN;
+try{marks=JSON.parse(localStorage.getItem(KEY))||KNOWN}catch(e){}
+const $=s=>document.querySelector(s),d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const yards=(h,p)=>{const L=[p,...h.line];let s=0;for(let i=1;i<L.length;i++)s+=d(L[i-1],L[i]);return Math.round(s*YPX)};
+const inv=(m,p)=>{const[a,b,c,e,f,g]=m,D=a*f-b*e,x=p[0]-c,y=p[1]-g;return[(f*x-b*y)/D,(a*y-e*x)/D]};
+const ring=(v,p,c,o)=>{const[x,y]=inv(v.m,p),r=o.r||13;return `<circle cx="${x}" cy="${y}" r="${r+2}" fill="none" stroke="#000a" stroke-width="5" ${o.dash?'stroke-dasharray="7 5"':''}/><circle cx="${x}" cy="${y}" r="${r+2}" fill="none" stroke="${C[c]}" stroke-width="3" ${o.dash?'stroke-dasharray="7 5"':''}/>${o.dot?`<circle cx="${x}" cy="${y}" r="5" fill="${C[c]}" stroke="#000"/>`:''}`+label(v,x,y,r,o.t)};
+let taken=[];
+function label(v,x,y,r,t){const w=t.length*9.4+6,h=20,hit=(a,b)=>a[0]<b[0]+b[2]&&b[0]<a[0]+a[2]&&a[1]<b[1]+b[3]&&b[1]<a[1]+a[3];let best;
+ for(let g=7;g<150&&!best;g+=11)for(const[a,b]of[[x+r+g,y-h/2],[x-r-g-w,y-h/2],[x-w/2,y+r+g],[x-w/2,y-r-g-h],[x+r+g,y+r+g-7],[x-r-g-w,y+r+g-7],[x+r+g,y-r-g-h+7],[x-r-g-w,y-r-g-h+7]]){const q=[a,b,w,h];if(a>2&&b>2&&a+w<v.w-2&&b+h<v.h-2&&!taken.some(k=>hit(q,k))){best=[q,g];break}}
+ const[q,g]=best||[[x+r+7,y-h/2,w,h],7];taken.push(q);const cx=q[0]+w/2,cy=q[1]+h/2;
+ return (g>18?`<path d="M${x} ${y}L${cx} ${cy}" stroke="#fff" stroke-width="1.5"/>`:'')+`<rect x="${q[0]}" y="${q[1]}" width="${w}" height="${h}" rx="4" fill="#0f3d2edd"/><text x="${cx}" y="${cy+5.5}" font-size="16" font-weight="600" text-anchor="middle" fill="#fff">${t}</text>`}
+$('#tools').innerHTML=Object.keys(C).map(c=>`<button data-c="${c}"><i style="background:${C[c]}"></i>${c}</button>`).join(' ');
+$('#holes').innerHTML=HOLES.map((h,i)=>{const miss=Object.keys(h.card).filter(c=>!(h.tees[c]&&h.tees[c].seen));return `<section><h2>Buraco ${h.n}</h2><p>Par ${h.par}. Cartão: ${Object.entries(h.card).map(([c,y])=>`${c} ${y||'?'}`).join(', ')}. ${h.ask?'':miss.length?`<span class="miss">Falta: ${miss.join(', ')}.</span>`:'Tenho os quatro.'}</p>${h.ask?`<p class="miss">${h.ask}</p>`:''}${h.views.map((v,j)=>`<div class="v" data-h="${i}" data-v="${j}"><img alt="Buraco ${h.n}" src="${v.src}"><svg viewBox="0 0 ${v.w} ${v.h}"></svg></div>`).join('')}<p class="list"></p></section>`}).join('');
+function draw(){document.querySelectorAll('[data-c]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===cur));
+ document.querySelectorAll('.v').forEach(e=>{const h=HOLES[e.dataset.h],v=h.views[e.dataset.v],mine=marks.filter(m=>m.h===h.n);
+  const pts=[...Object.entries(h.tees).filter(([c])=>!mine.some(m=>m.c===c)).map(([c,t])=>t.p),...h.drops,...h.rocks,...mine.map(m=>m.p)];taken=pts.map(p=>{const[x,y]=inv(v.m,p);return[x-12,y-12,24,24]});
+  e.querySelector('svg').innerHTML=Object.entries(h.tees).filter(([c])=>!mine.some(m=>m.c===c)).map(([c,t])=>ring(v,t.p,c,{dash:!t.seen,t:t.seen?c:c+'?'})).join('')+h.drops.map(p=>ring(v,p,'drop',{t:'drop area'})).join('')+h.rocks.map(p=>ring(v,p,'pedra',{r:5,t:'pedra'})).join('')+mine.map(m=>ring(v,m.p,m.c,{dot:1,r:m.c==='pedra'?5:9,t:m.c==='pedra'?'p'+(1+mine.filter(q=>q.c==='pedra').indexOf(m)):m.c})).join('')});
+ document.querySelectorAll('section').forEach((s,i)=>{const h=HOLES[i];s.querySelector('.list').textContent=marks.filter(m=>m.h===h.n&&!MANY.includes(m.c)).map(m=>`${m.c}: marcado a ${yards(h,m.p)} jardas do green, cartão ${h.card[m.c]||'sem número'}`).join('. ')});
+ $('#out').value=marks.map(m=>`${m.h} ${m.c} ${m.p.map(x=>x.toFixed(1)).join(',')}`).join('\n');try{localStorage.setItem(KEY,JSON.stringify(marks))}catch(e){}}
+$('#tools').onclick=e=>{const b=e.target.closest('[data-c]');if(b){cur=b.dataset.c;draw()}};
+$('#holes').onclick=e=>{const b=e.target.closest('.v');if(!b)return;const h=HOLES[b.dataset.h],v=h.views[b.dataset.v],r=b.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*v.w,y=(e.clientY-r.top)/r.height*v.h,m=v.m;
+ const z=[m[0]*x+m[1]*y+m[2],m[3]*x+m[4]*y+m[5]],near=14*v.w/r.width*Math.hypot(m[0],m[3]),old=marks.find(q=>q.h===h.n&&d(q.p,z)<near);if(old){marks=marks.filter(q=>q!==old);draw();return}
+ if(!MANY.includes(cur))marks=marks.filter(q=>!(q.h===h.n&&q.c===cur));marks.push({h:h.n,c:cur,p:z});draw()};
+$('#undo').onclick=()=>{marks.pop();draw()};
+$('#copy').onclick=async()=>{const b=$('#copy');try{await navigator.clipboard.writeText($('#out').value)}catch(e){$('#out').select();document.execCommand('copy')}b.textContent=`Copiado (${marks.length})`;setTimeout(()=>b.textContent='Copiar para o chat',1800)};
+draw();
+</script></html>

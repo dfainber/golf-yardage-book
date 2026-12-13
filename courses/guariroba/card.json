@@ -1,0 +1,40 @@
+{
+  "course": "Guariroba Golf Club",
+  "location": "Joaquim Egídio, Campinas/SP",
+  "source": "Cartão oficial fotografado em 2020-09-27 (conferir se mudou)",
+  "units": "yards",
+  "par": 73,
+  "notes": [
+    "Unidade presumida em jardas (azul 7072 = ~6467 m).",
+    "Slope: tabela da Federação Paulista de Golfe válida desde 2020-01-01 (fpgolfe.com.br/handicap-novo). BlueGolf lista 130 no vermelho; vale a federação.",
+    "Tee vermelho: jardas 4-9 cobertas pela mão na foto; vieram do GolfPass e do All Square (12/12/2026), iguais entre si e fechando os totais 2721 e 5315 do cartão. Par/SI feminino 4-9 segue null.",
+    "Stroke index feminino só vale para o tee vermelho.",
+    "Buraco 10 vermelho: par 4 e SI 14 deduzidos (total 36 e único SI par faltante), não lidos."
+  ],
+  "tees": {
+    "blue":   { "gender": "M", "rating": 73.6, "slope": 137, "total": 7072, "out": 3542, "in": 3530 },
+    "white":  { "gender": "M", "rating": 71.0, "slope": 134, "total": 6568, "out": 3317, "in": 3251 },
+    "yellow": { "gender": "M", "rating": 68.5, "slope": 131, "total": 6016, "out": 3032, "in": 2984 },
+    "red":    { "gender": "F", "rating": 70.3, "slope": 131, "total": 5315, "out": 2721, "in": 2594 }
+  },
+  "holes": [
+    { "n": 1,  "par": 5, "si": 9,  "yards": { "blue": 496, "white": 486, "yellow": 450, "red": 412 }, "ladies_par": 5, "ladies_si": 7 },
+    { "n": 2,  "par": 4, "si": 5,  "yards": { "blue": 412, "white": 391, "yellow": 314, "red": 278 }, "ladies_par": 4, "ladies_si": 5 },
+    { "n": 3,  "par": 3, "si": 17, "yards": { "blue": 157, "white": 141, "yellow": 128, "red": 112 }, "ladies_par": 3, "ladies_si": 17 },
+    { "n": 4,  "par": 5, "si": 1,  "yards": { "blue": 558, "white": 550, "yellow": 521, "red": 464 }, "ladies_par": null, "ladies_si": null },
+    { "n": 5,  "par": 4, "si": 13, "yards": { "blue": 406, "white": 353, "yellow": 327, "red": 294 }, "ladies_par": null, "ladies_si": null },
+    { "n": 6,  "par": 4, "si": 15, "yards": { "blue": 323, "white": 308, "yellow": 292, "red": 267 }, "ladies_par": null, "ladies_si": null },
+    { "n": 7,  "par": 3, "si": 11, "yards": { "blue": 211, "white": 188, "yellow": 150, "red": 115 }, "ladies_par": null, "ladies_si": null },
+    { "n": 8,  "par": 5, "si": 7,  "yards": { "blue": 539, "white": 485, "yellow": 458, "red": 423 }, "ladies_par": null, "ladies_si": null },
+    { "n": 9,  "par": 4, "si": 3,  "yards": { "blue": 440, "white": 415, "yellow": 392, "red": 356 }, "ladies_par": null, "ladies_si": 15 },
+    { "n": 10, "par": 4, "si": 16, "yards": { "blue": 372, "white": 319, "yellow": 291, "red": 272 }, "ladies_par": 4, "ladies_si": 14 },
+    { "n": 11, "par": 4, "si": 14, "yards": { "blue": 355, "white": 338, "yellow": 319, "red": 240 }, "ladies_par": 4, "ladies_si": 10 },
+    { "n": 12, "par": 4, "si": 2,  "yards": { "blue": 479, "white": 432, "yellow": 400, "red": 366 }, "ladies_par": 4, "ladies_si": 2 },
+    { "n": 13, "par": 3, "si": 12, "yards": { "blue": 200, "white": 174, "yellow": 149, "red": 101 }, "ladies_par": 3, "ladies_si": 16 },
+    { "n": 14, "par": 5, "si": 4,  "yards": { "blue": 542, "white": 518, "yellow": 460, "red": 401 }, "ladies_par": 5, "ladies_si": 4 },
+    { "n": 15, "par": 4, "si": 8,  "yards": { "blue": 434, "white": 396, "yellow": 378, "red": 290 }, "ladies_par": 4, "ladies_si": 12 },
+    { "n": 16, "par": 3, "si": 18, "yards": { "blue": 189, "white": 160, "yellow": 138, "red": 128 }, "ladies_par": 3, "ladies_si": 18 },
+    { "n": 17, "par": 5, "si": 6,  "yards": { "blue": 598, "white": 569, "yellow": 515, "red": 481 }, "ladies_par": 5, "ladies_si": 6 },
+    { "n": 18, "par": 4, "si": 10, "yards": { "blue": 361, "white": 345, "yellow": 334, "red": 315 }, "ladies_par": 4, "ladies_si": 8 }
+  ]
+}

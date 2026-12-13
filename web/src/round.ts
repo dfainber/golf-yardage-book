@@ -1,0 +1,106 @@
+import type { People } from '../../shared/cartao.js';
+import course from '@course/card.json';
+import {
+  adjustedGross,
+  courseHandicap,
+  courseHandicapExact,
+  playingHandicap,
+  scoreDifferential,
+  stableford,
+  strokesOnHole,
+  type Gross,
+} from './whs';
+
+export const TEES = { blue: 'Azul', white: 'Branco', yellow: 'Amarelo' } as const;
+export type Tee = keyof typeof TEES;
+
+/** Self-contained: copies rating, slope and holes, so a new scorecard never changes past rounds. */
+export interface Round {
+  id: string;
+  date: string; // YYYY-MM-DD
+  tee: Tee;
+  hi: number; // negative = plus handicap
+  allowance: number;
+  rating: number;
+  slope: number;
+  par: number;
+  holes: { par: number; si: number; yards: number }[];
+  scores: Gross[];
+  other?: Gross[]; // the player I mark
+  people?: People;
+  updatedAt: string;
+}
+
+export const newRound = (date: string, tee: Tee, hi: number): Round => ({
+  id: crypto.randomUUID(),
+  date,
+  tee,
+  hi,
+  allowance: 0.95,
+  rating: course.tees[tee].rating,
+  slope: course.tees[tee].slope,
+  par: course.par,
+  holes: course.holes.map((h) => ({ par: h.par, si: h.si, yards: h.yards[tee] })),
+  scores: course.holes.map(() => null),
+  updatedAt: '',
+});
+
+export const totals = (r: Round) => {
+  const ch = courseHandicap(r.hi, r.slope, r.rating, r.par);
+  const ph = playingHandicap(courseHandicapExact(r.hi, r.slope, r.rating, r.par), r.allowance);
+  const strokes = r.holes.map((h) => strokesOnHole(ph, h.si));
+  const points = r.holes.map((h, i) => stableford(h.par, strokes[i], r.scores[i]));
+  const played = r.scores.filter((s) => s !== null).length;
+
+  // A picked-up ball has no gross score, so the round has no gross or net total either.
+  let gross: number | null = played ? 0 : null;
+  let net = gross;
+  r.scores.forEach((s, i) => {
+    if (s === 'X') gross = net = null;
+    else if (s !== null && gross !== null && net !== null) {
+      gross += s;
+      net += s - strokes[i];
+    }
+  });
+
+  const ags = adjustedGross(r.holes.map((h, i) => ({ ...h, gross: r.scores[i] })), ch);
+  return {
+    ch,
+    ph,
+    strokes,
+    points,
+    played,
+    gross,
+    net,
+    stableford: points.reduce((a, b) => a + b, 0),
+    ags,
+    differential: ags === null ? null : scoreDifferential(ags, r.rating, r.slope),
+  };
+};
+
+/** Accepts "10,4", "10.4" and plus handicaps as "+1,2" or "-1,2". null if invalid. */
+export const parseHi = (text: string): number | null => {
+  const m = /^([+-]?)(\d{1,2}(?:[.,]\d)?)$/.exec(text.trim());
+  if (!m) return null;
+  const value = Number(m[2].replace(',', '.'));
+  if (m[1]) return value <= 10 ? 0 - value : null;
+  return value <= 54 ? value : null;
+};
+
+export const decimal = (x: number | null): string => (x === null ? '' : x.toFixed(1).replace('.', ','));
+/** Golf notation: a plus handicap (negative number) is written "+2". */
+export const handicapText = (x: number, text: string): string => (x < 0 ? text.replace('-', '+') : text);
+
+/** Semicolons, decimal commas and a BOM: opens directly in Brazilian Excel. */
+export const toCsv = (rounds: Round[]): string => {
+  const header = ['data', 'tee', 'hi', 'course_rating', 'slope', 'ch', 'ph', 'gross', 'net', 'stableford', 'ags', 'differential'];
+  const rows = rounds.map((r) => {
+    const t = totals(r);
+    return [
+      r.date, TEES[r.tee], decimal(r.hi), decimal(r.rating), r.slope, t.ch, t.ph,
+      t.gross ?? '', t.net ?? '', t.stableford, t.ags ?? '', decimal(t.differential),
+      ...r.scores.map((s) => s ?? ''),
+    ];
+  });
+  return '﻿' + [[...header, ...course.holes.map((h) => `b${h.n}`)], ...rows].map((row) => row.join(';')).join('\r\n') + '\r\n';
+};

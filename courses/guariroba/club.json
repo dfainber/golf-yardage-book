@@ -1,0 +1,32 @@
+{
+ "id": "guariroba",
+ "name": "Guariroba Golf Club",
+ "short": "Guariroba",
+ "cover": [
+  "GUARIROBA",
+  "Golf Club"
+ ],
+ "credits": [
+  "Material pessoal, não oficial do clube. Distâncias em jardas, não conferidas no campo.",
+  "Relevo: IGC-SP, voo de 2023. Traçado sobre imagem Esri, Vantor (abr/2023). Cartão de 2020."
+ ],
+ "totals": {
+  "vermelho": 5315
+ },
+ "yards_per_pixel": 0.6008,
+ "utm_meridian": -45,
+ "map_box": [
+  215,
+  150,
+  2330,
+  2640
+ ],
+ "cover_origin": [
+  950,
+  250
+ ],
+ "back_origin": [
+  250,
+  400
+ ]
+}

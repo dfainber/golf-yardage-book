@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f3d2e">
+<title>Yardage Book · tee {{TEE}}</title>
+<meta name="apple-mobile-web-app-title" content="Yardage Book">
+{{HEAD}}
+<style>
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: #0f3d2e; font: 600 17px/1.2 system-ui, sans-serif; }
+body { display: flex; flex-direction: column; height: 100dvh; }
+main { flex: 1; min-height: 0; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior: none; scrollbar-width: none; }
+main::-webkit-scrollbar, section::-webkit-scrollbar { display: none; }
+/* sideways: another hole. Up: the green of the same hole */
+section { flex: 0 0 100%; height: 100%; overflow: hidden auto; scroll-snap-type: y mandatory; scroll-snap-align: start; scroll-snap-stop: always; overscroll-behavior-y: contain; scrollbar-width: none; background: #fdf9ea; }
+section.dark { background: #0f3d2e; }
+img { display: block; width: 100%; height: 100%; object-fit: contain; scroll-snap-align: start; scroll-snap-stop: always; -webkit-user-drag: none; user-select: none; }
+nav { flex: none; display: flex; align-items: stretch; background: #0f3d2e; padding-bottom: env(safe-area-inset-bottom); }
+button { min-height: 56px; border: 0; background: none; color: #fdf9ea; font: inherit; cursor: pointer; touch-action: manipulation; }
+button:disabled { opacity: .3; }
+button:focus-visible { outline: 3px solid #f07f1e; outline-offset: -3px; }
+nav .go { flex: 0 0 48px; font-size: 36px; font-weight: 400; }
+#where, #flip { flex: 1; padding: 0 4px; font-size: 16px; white-space: nowrap; }
+#flip { margin: 8px 0; min-height: 40px; border-radius: 20px; background: #f07f1e; color: #000; }
+#flip[hidden] { display: block; visibility: hidden; }
+#score { flex: 0 0 76px; margin: 8px 0 8px 8px; min-height: 40px; border-radius: 12px; background: #fdf9ea; color: #0f3d2e; font-size: 15px; }
+#score.done { font-size: 24px; font-weight: 700; }
+#card, #sheet { padding: 16px; color: #0f3d2e; }
+#card { max-height: 94dvh; overflow: auto; }
+#sheet { margin-bottom: 0; width: min(440px, 100vw); max-width: none; border-radius: 20px 20px 0 0; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+#card h2, #sheet h2 { margin: 0 0 8px; font-size: 20px; }
+#card .halves { grid-template-columns: 1fr 1fr; gap: 2px 12px; grid-auto-flow: column; grid-template-rows: repeat(11, auto); }
+#card .row { display: flex; align-items: center; min-height: 40px; white-space: nowrap; padding: 0 4px 0 10px; border: 1px solid #0f3d2e33; background: #fff; color: #0f3d2e; font-size: 18px; }
+#card .row small { flex: 1; text-align: left; padding-left: 8px; font-weight: 400; font-size: 14px; }
+#card .names { min-height: 0; border: 0; background: none; font-size: 12px; font-weight: 700; }
+#card .names span { width: 34px; overflow: hidden; text-align: center; }
+#card .row .mark { flex: none; }
+#card .sum { padding-left: 2px; border: 0; background: none; font-weight: 700; }
+#card .total { margin: 4px 0; display: flex; justify-content: space-between; align-items: baseline; font-size: 20px; }
+#card .total[hidden] { display: none; }
+#card .total b { font-size: 34px; }
+#sheet .step { grid-template-columns: 1fr 1fr 1fr; align-items: center; text-align: center; }
+#sheet .step button { min-height: 80px; font-size: 40px; }
+#sheet .who { margin: 8px 0 4px; font-weight: 700; }
+#sheet.both .step button { min-height: 64px; }
+#sheet.both output { font-size: 48px; }
+#sheet:not(.both) .who, #sheet:not(.both) .theirs, #sheet.both #to-marker { display: none; }
+#sheet #to-marker { width: 100%; margin-top: 12px; background: none; color: inherit; font-size: 16px; text-decoration: underline; }
+#card #to-fed { width: 100%; margin-top: 4px; font-size: 16px; background: #f07f1e; color: #000; }
+#sheet output { font-size: 64px; font-weight: 700; line-height: 1; }
+.two { grid-template-columns: 1fr 1fr !important; margin-top: 12px; }
+dialog .two button { font-size: 16px; }
+dialog .two .plain { background: none; border: 2px solid #0f3d2e; color: #0f3d2e; }
+/* clean view: nothing but the page and a way out */
+.clean nav { display: none; }
+#close { position: fixed; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); width: 48px; min-height: 48px; border-radius: 50%; background: #0f3d2ecc; font-size: 20px; }
+body:not(.clean) #close { display: none; }
+#hint { position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); margin: 0; padding: 12px 20px; border-radius: 24px; background: #0f3d2e; color: #fdf9ea; box-shadow: 0 2px 8px #0008; white-space: nowrap; font-size: 15px; pointer-events: none; }
+#hint[hidden] { display: none; }
+dialog { width: min(440px, 92vw); border: 0; border-radius: 20px; padding: 16px; background: #fdf9ea; }
+dialog::backdrop { background: #0009; }
+dialog div { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+dialog button { background: #0f3d2e; border-radius: 12px; font-size: 20px; }
+dialog button[aria-current] { background: #f07f1e; color: #000; }
+dialog .wide { grid-column: span 3; font-size: 16px; }
+@media (min-aspect-ratio: 1/1) { /* wide screen: both pages side by side, like the open book */
+  section { display: flex; justify-content: center; overflow: hidden; }
+  img { width: auto; max-width: 50%; }
+  #flip { display: block; visibility: hidden; }
+}
+</style>
+{{INSTALL}}<main>{{PAGES}}</main>
+<nav>
+  <button class="go" data-go="-1" aria-label="Anterior">‹</button>
+  <button id="where" aria-haspopup="dialog"></button>
+  <button id="flip"></button>
+  <button id="score"></button>
+  <button class="go" data-go="1" aria-label="Próximo">›</button>
+</nav>
+<button id="close" aria-label="Sair da tela cheia">✕</button>
+<p id="hint" role="status" hidden>Toque na página para ver o score e os botões</p>
+<dialog id="menu-dialog" aria-label="Ir para"><div></div></dialog>
+<dialog id="card" aria-label="Cartão"><h2>Cartão</h2><div class="halves"></div><p class="total"></p><p class="total theirs" hidden></p><button id="to-fed">Jogadores e envio do cartão</button><div class="two"><button class="plain" id="wipe">Apagar cartão</button><button data-close>Fechar</button></div></dialog>
+<dialog id="sheet" aria-label="Score do buraco"><h2></h2><p class="who">Você</p><div class="step"><button data-step="-1" aria-label="Uma a menos">−</button><output aria-live="polite"></output><button data-step="1" aria-label="Uma a mais">+</button></div><p class="who" id="their-name"></p><div class="step theirs"><button data-step="-1" data-other aria-label="Uma a menos para quem você marca">−</button><output aria-live="polite"></output><button data-step="1" data-other aria-label="Uma a mais para quem você marca">+</button></div><button id="to-marker">Marcar também o score de outro jogador</button><div class="two"><button class="plain" id="to-card">Ver cartão</button><button data-close>Fechar</button></div></dialog>
+<script>
+{{CARTAO}}
+addCardStyle();
+const $ = (s) => document.querySelector(s), book = $('main'), spreads = [...book.children], menu = $('#menu-dialog'), grid = menu.firstElementChild;
+const last = spreads.length - 1, clamp = (i) => Math.max(0, Math.min(last, i));
+const kept = () => { try { return localStorage.getItem('hole'); } catch { return 0; } }; // reopening mid-round lands on the same hole
+let at = clamp(Number(location.hash.slice(1) || kept()) || 0);
+
+// The score card: strokes only, kept on this phone. Net and points are the other app's job.
+const PAR = {{PAR}};
+const stored = (key, empty) => { try { return JSON.parse(localStorage.getItem(key)) ?? empty; } catch { return empty; } };
+const eighteen = (list) => Array.from({ length: 18 }, (_, i) => (Number.isInteger(list?.[i]) && list[i] > 0 && list[i] < 20 ? list[i] : 0));
+const strokes = eighteen(stored('card')), other = eighteen(stored('card-other')); // mine, and the player I mark
+let people = { ...lastPeople(), ...stored('card-people', {}) }, day = stored('card-day', ''), editing = 0;
+const today = () => new Date().toLocaleDateString('pt-BR');
+const hole = () => (at >= 2 && at <= 19 ? at - 2 : -1); // spreads: cover, how to read, 18 holes, back
+const add = (list, from, to) => list.slice(from, to).reduce((a, b) => a + b, 0);
+const versus = (list) => { // only the holes already played
+  const d = list.reduce((sum, n, i) => sum + (n ? n - PAR[i] : 0), 0);
+  return d > 0 ? `+${d}` : d < 0 ? `−${-d}` : 'par';
+};
+const paint = () => {
+  const h = hole(), n = h < 0 ? 0 : strokes[h], both = !!people.marks;
+  $('#score').textContent = h < 0 ? 'Cartão' : n || 'Score';
+  $('#score').classList.toggle('done', n > 0);
+  $('#score').setAttribute('aria-label', h < 0 ? 'Abrir o cartão' : n ? `Score do buraco ${h + 1}: ${n}` : `Marcar o score do buraco ${h + 1}`);
+  $('#sheet').classList.toggle('both', both);
+  $('#sheet h2').textContent = `Buraco ${editing + 1} · par ${PAR[editing]}`;
+  $('#their-name').textContent = people.marks;
+  [strokes, other].forEach((list, k) => { document.querySelectorAll('#sheet output')[k].textContent = list[editing] || '–'; });
+  const names = `<div class="row names"><small></small><span>${both ? 'Você' : ''}</span>${both ? `<span>${esc(firstName(people.marks))}</span>` : ''}</div>`;
+  const row = (i) => `<button class="row" data-hole="${i}" aria-label="Buraco ${i + 1}, par ${PAR[i]}, ${strokes[i] ? `score ${strokes[i]}` : 'sem score'}${both ? `, ${esc(people.marks)} ${other[i] || 'sem score'}` : ''}">${i + 1}<small>${both ? 'p' : 'par '}${PAR[i]}</small>${mark(strokes[i], PAR[i])}${both ? mark(other[i], PAR[i]) : ''}</button>`;
+  const half = (name, from) => names + [...Array(9).keys()].map((i) => row(from + i)).join('') + `<div class="row sum">${name}<small>${both ? '' : `par ${add(PAR, from, from + 9)}`}</small><span class="mark">${add(strokes, from, from + 9) || '–'}</span>${both ? `<span class="mark">${add(other, from, from + 9) || '–'}</span>` : ''}</div>`;
+  $('#card .halves').innerHTML = half('Ida', 0) + half('Volta', 9);
+  const total = (who, list) => { const played = list.filter(Boolean).length; return `<span>${who}${played === 18 ? 'Total' : `${played} de 18 buracos`}</span><span><b>${add(list, 0, 18) || '–'}</b> ${played ? `(${versus(list)})` : ''}</span>`; };
+  $('#card .total').innerHTML = total(both ? 'Você: ' : '', strokes);
+  $('#card .total.theirs').hidden = !both;
+  $('#card .total.theirs').innerHTML = total(`${esc(firstName(people.marks))}: `, other);
+};
+const openCard = () => { $('#wipe').textContent = 'Apagar cartão'; paint(); $('#card').showModal(); };
+const openSheet = (h) => { editing = h; paint(); $('#sheet').showModal(); };
+const keep = () => { try { for (const [key, value] of Object.entries({ card: strokes, 'card-other': other, 'card-people': people, 'card-day': day })) localStorage.setItem(key, JSON.stringify(value)); } catch { /* no storage: only while open */ } paint(); };
+const federation = () => openFederation({ club: {{CLUB}}, date: day || today(), tee: '{{TEE}}', par: PAR, mine: strokes, theirs: other, people, save: (names) => { people = names; keep(); }, done: paint });
+$('#score').addEventListener('click', () => (hole() < 0 ? openCard() : openSheet(hole())));
+$('#to-card').addEventListener('click', () => { $('#sheet').close(); openCard(); });
+$('#to-fed').addEventListener('click', federation);
+$('#to-marker').addEventListener('click', federation);
+$('#card .halves').addEventListener('click', (e) => { const b = e.target.closest('[data-hole]'); if (b) openSheet(Number(b.dataset.hole)); });
+document.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => {
+  const list = 'other' in b.dataset ? other : strokes, now = list[editing];
+  list[editing] = now ? Math.min(19, now + Number(b.dataset.step)) : PAR[editing]; // the first tap writes the par; below 1 clears
+  day ||= today();
+  keep();
+}));
+$('#wipe').addEventListener('click', (e) => {
+  if (e.target.textContent !== 'Apagar mesmo?') { e.target.textContent = 'Apagar mesmo?'; return; }
+  strokes.fill(0); other.fill(0); day = ''; e.target.textContent = 'Apagar cartão'; keep();
+});
+
+const wide = () => matchMedia('(min-aspect-ratio: 1/1)').matches;
+const onGreen = () => spreads[at].scrollTop > spreads[at].clientHeight / 2;
+const show = () => {
+  $('#where').textContent = spreads[at].dataset.name + ' ▾';
+  paint();
+  $('#flip').hidden = spreads[at].children.length < 2 || wide();
+  $('#flip').textContent = at === 1 ? (onGreen() ? '↑ Como ler' : '↓ O campo') : onGreen() ? '↑ Mapa' : '↓ Green';
+  document.querySelectorAll('[data-go]').forEach((b) => { b.disabled = at + Number(b.dataset.go) !== clamp(at + Number(b.dataset.go)); });
+};
+const go = (i, behavior = 'smooth') => book.scrollTo({ left: clamp(i) * book.clientWidth, behavior: Math.abs(i - at) > 1 ? 'instant' : behavior });
+const flip = (down = !onGreen()) => spreads[at].scrollTo({ top: down ? spreads[at].clientHeight : 0, behavior: 'smooth' });
+
+book.addEventListener('scroll', () => {
+  const i = clamp(Math.round(book.scrollLeft / book.clientWidth));
+  if (i === at) return;
+  at = i; show();
+  try { localStorage.setItem('hole', at); history.replaceState(null, '', '#' + at); } catch { /* some viewers forbid it */ }
+});
+// once settled, every other hole goes back to its map: turning sideways always lands on the map
+let settled;
+book.addEventListener('scroll', () => { clearTimeout(settled); settled = setTimeout(() => spreads.forEach((s, i) => { if (i !== at) s.scrollTop = 0; }), 150); });
+spreads.forEach((s) => s.addEventListener('scroll', show));
+document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => go(at + Number(b.dataset.go))));
+$('#flip').addEventListener('click', () => flip());
+
+// A mouse wheel notch is too short for the snap and the page would fall back: one gesture, one page.
+let quiet = 0;
+book.addEventListener('wheel', (e) => {
+  if (e.ctrlKey) return; // zoom
+  e.preventDefault();
+  const first = e.timeStamp - quiet > 200; quiet = e.timeStamp;
+  if (!first) return; // the rest of the same gesture
+  if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) go(at + Math.sign(e.deltaX)); else if (e.deltaY) flip(e.deltaY > 0);
+}, { passive: false });
+
+addEventListener('keydown', (e) => {
+  if ($('dialog[open]')) return;
+  const next = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[e.key];
+  if (next) go(at + next);
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') flip(e.key === 'ArrowDown');
+  else if (e.key === 'Home' || e.key === 'End') go(e.key === 'Home' ? 0 : last);
+  else return;
+  e.preventDefault();
+});
+
+spreads.forEach((s, i) => {
+  const b = document.createElement('button'), hole = s.dataset.name.startsWith('Buraco');
+  b.textContent = hole ? s.dataset.name.slice(7) : s.dataset.name;
+  b.setAttribute('aria-label', s.dataset.name);
+  if (!hole) b.className = 'wide';
+  b.addEventListener('click', () => { menu.close(); go(i); });
+  if (i < last) grid.append(b);
+});
+$('#where').addEventListener('click', () => {
+  [...grid.children].forEach((b, i) => b.toggleAttribute('aria-current', i === at));
+  menu.showModal();
+});
+document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d || 'close' in e.target.dataset) d.close(); }));
+const extra = (label, action) => { const b = document.createElement('button'); b.className = 'wide'; b.textContent = label; b.addEventListener('click', () => { menu.close(); action(); }); grid.append(b); };
+extra('Cartão', () => openCard());
+extra('Tela cheia', () => clean(true));
+
+// A tap on the page hides everything, the browser's own bars too where it lets us (not on the iPhone: there, only from the icon).
+const inBrowser = matchMedia('(display-mode: browser)').matches;
+let hinted = false;
+const clean = (on) => {
+  document.body.classList.toggle('clean', on);
+  if (on && inBrowser && document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  $('#hint').hidden = !on || hinted;
+  if (on && !hinted) { hinted = true; setTimeout(() => { $('#hint').hidden = true; }, 4000); }
+};
+book.addEventListener('click', () => clean(!document.body.classList.contains('clean'))); // a swipe is not a click
+$('#close').addEventListener('click', () => { clean(false); if (document.fullscreenElement) document.exitFullscreen(); });
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) clean(false); }); // left with the phone's back gesture
+document.querySelector('#just-look')?.addEventListener('click', () => clean(true));
+
+new ResizeObserver(() => { book.scrollTo({ left: at * book.clientWidth, behavior: 'instant' }); show(); }) // up and down, the browser snaps back to the same page by itself
+  .observe(book);
+</script>
+</html>

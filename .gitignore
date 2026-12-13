@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dev-dist/
+*.db
+.venv/
+__pycache__/
+.env
+cache/
+livrinho/*.png
+livrinho/_pagina.html
+livrinho/app-livro/
+livrinho/fonts/
+courses/*/photo*.png
+courses/*/way.json

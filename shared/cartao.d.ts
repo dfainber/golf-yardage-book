@@ -25,4 +25,7 @@ export function wirePeople(root: HTMLElement, people: People, changed: (people: 
 export function cardOf(card: Card, key: string): Card;
 export function cardText(card: Card): string;
 export function cardImage(card: Card): HTMLCanvasElement;
-export function openFederation(card: Card & { save(people: People): void; done(): void }): void;
+export type Sheet = (card: Card & { save(people: People): void; done(): void }) => void;
+export const openPlayers: Sheet;
+export const openSend: Sheet;
+export const openFederation: Sheet;

@@ -1,5 +1,5 @@
 import club from '@course/club.json';
-import { addCardStyle, addPlayers, esc, firstName, knownPlayers, lastPeople, numberRow, openFederation, othersOf, paperCard, peopleFields, rememberPeople, scoreRow, sendFile, wirePeople, type People } from '../../../shared/cartao.js';
+import { addCardStyle, addPlayers, esc, firstName, knownPlayers, lastPeople, numberRow, openFederation, openPlayers, openSend, othersOf, paperCard, peopleFields, rememberPeople, scoreRow, sendFile, wirePeople, type People, type Sheet } from '../../../shared/cartao.js';
 import { makeBackup, missing, readBackup } from '../backup';
 import { allRounds, deleteRound, restoreRounds, saveRound } from '../db';
 import { allNotes, saveNotes } from '../memory';
@@ -138,10 +138,10 @@ export async function showNewRound(app: HTMLElement): Promise<void> {
 }
 
 /** Names, marker and sending. `done` redraws the screen that opened it. */
-export function openPlayers(round: Round, done: () => void): void {
+export function openOver(sheet: Sheet, round: Round, done: () => void): void {
   const t = totals(round), here = location.hash; // by the time it is saved, another page may be open
   let saving = Promise.resolve();
-  openFederation({
+  sheet({
     club,
     date: dateText(round.date),
     tee: TEES[round.tee].toLowerCase(),
@@ -173,9 +173,10 @@ export function showCard(app: HTMLElement, round: Round): void {
       <div><dt>Ajustado</dt><dd>${dash(t.ags)}</dd></div>
       <div><dt>Diferencial</dt><dd>${dash(decimal(t.differential))}</dd></div>
     </dl>
-    ${next < 0 ? '' : `<p>Faltam ${18 - t.played} buracos. Ajustado e diferencial saem com os 18.</p>
+    ${next < 0 ? '' : `<p>${t.played === 17 ? 'Falta 1 buraco' : `Faltam ${18 - t.played} buracos`}. Ajustado e diferencial saem com os 18.</p>
     <a class="button primary" href="#/r/${round.id}/${next + 1}/mapa">Continuar no buraco ${next + 1}</a>`}
-    <button id="federation" class="maps">Jogadores e envio do cartão</button>
+    <button id="send" class="maps">Enviar o cartão</button>
+    <div class="pair maps"><button id="players">Jogadores</button><button id="federation">Federação</button></div>
     ${paperCard([
       numberRow('Par', par), numberRow('Índice', round.holes.map((h) => h.si), false), numberRow('Recebe', t.strokes.map((n) => n || null)),
       scoreRow(round.people?.me ? firstName(round.people.me) : 'Você', round.scores, par),
@@ -192,7 +193,7 @@ export function showCard(app: HTMLElement, round: Round): void {
     if (cell) location.hash = `#/r/${round.id}/${Number(cell.dataset.hole) + 1}`;
   });
 
-  app.querySelector('#federation')!.addEventListener('click', () => openPlayers(round, () => showCard(app, round)));
+  for (const [id, sheet] of [['send', openSend], ['players', openPlayers], ['federation', openFederation]] as const) app.querySelector(`#${id}`)!.addEventListener('click', () => openOver(sheet, round, () => showCard(app, round)));
 
   app.querySelector('#delete')!.addEventListener('click', async () => {
     if (await removeRound(round)) location.hash = '#/';

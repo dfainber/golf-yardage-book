@@ -52,7 +52,8 @@ nav .go { flex: 0 0 48px; font-size: 36px; font-weight: 400; }
 #sheet.many .step button { min-height: 56px; font-size: 32px; }
 #sheet.many output { font-size: 34px; }
 #sheet #to-marker { width: 100%; margin-top: 12px; background: none; color: inherit; font-size: 16px; text-decoration: underline; }
-#card #to-fed { width: 100%; margin-top: 4px; font-size: 16px; background: #f07f1e; color: #000; }
+#card #to-send { width: 100%; margin-top: 4px; font-size: 17px; background: #f07f1e; color: #000; }
+#card .two { margin-top: 8px; }
 #sheet output { font-size: 64px; font-weight: 700; line-height: 1; }
 .two { grid-template-columns: 1fr 1fr !important; margin-top: 12px; }
 dialog .two button { font-size: 16px; }
@@ -89,7 +90,7 @@ dialog .wide { grid-column: span 3; font-size: 16px; }
 <button id="close" aria-label="Sair da tela cheia">✕</button>
 <p id="hint" role="status" hidden>Toque na página para ver o score e os botões</p>
 <dialog id="menu-dialog" aria-label="Ir para"><figure></figure><div></div></dialog>
-<dialog id="card" aria-label="Cartão"><h2>Cartão</h2><div class="halves"></div><div id="totals"></div><button id="to-fed">Jogadores e envio do cartão</button><div class="two"><button class="plain" id="wipe">Apagar cartão</button><button data-close>Fechar</button></div></dialog>
+<dialog id="card" aria-label="Cartão"><h2>Cartão</h2><div class="halves"></div><div id="totals"></div><button id="to-send">Enviar o cartão</button><div class="two"><button class="plain" id="to-players">Jogadores</button><button class="plain" id="to-fed">Federação</button></div><div class="two"><button class="plain" id="wipe">Apagar cartão</button><button data-close>Fechar</button></div></dialog>
 <dialog id="sheet" aria-label="Score do buraco"><h2></h2><div id="steps"></div><button id="to-marker">Marcar também o score de outro jogador</button><div class="two"><button class="plain" id="to-card">Ver cartão</button><button data-close>Fechar</button></div></dialog>
 <script>
 {{CARTAO}}
@@ -132,11 +133,13 @@ const paint = () => {
 const openCard = () => { $('#wipe').textContent = 'Apagar cartão'; paint(); $('#card').showModal(); };
 const openSheet = (h) => { editing = h; paint(); $('#sheet').showModal(); };
 const keep = () => { try { for (const [key, value] of [...KEPT.map((key, k) => [key, lists[k]]), ['card-people', people], ['card-day', day]]) localStorage.setItem(key, JSON.stringify(value)); } catch { /* no storage: only while open */ } paint(); };
-const federation = () => openFederation({ club: {{CLUB}}, date: day || today(), tee: '{{TEE}}', par: PAR, si: SI, mine: strokes, theirs: lists.slice(1), people, save: (names) => { people = names; keep(); }, done: paint });
+const over = (sheet) => sheet({ club: {{CLUB}}, date: day || today(), tee: '{{TEE}}', par: PAR, si: SI, mine: strokes, theirs: lists.slice(1), people, save: (names) => { people = names; keep(); }, done: paint });
 $('#score').addEventListener('click', () => (hole() < 0 ? openCard() : openSheet(hole())));
 $('#to-card').addEventListener('click', () => { $('#sheet').close(); openCard(); });
-$('#to-fed').addEventListener('click', federation);
-$('#to-marker').addEventListener('click', () => { federation(); $('#fed [name=marks]').focus(); });
+$('#to-send').addEventListener('click', () => over(openSend));
+$('#to-players').addEventListener('click', () => over(openPlayers));
+$('#to-fed').addEventListener('click', () => over(openFederation));
+$('#to-marker').addEventListener('click', () => { over(openPlayers); $('#fed [name=marks]').focus(); });
 $('#card .halves').addEventListener('click', (e) => { const b = e.target.closest('[data-hole]'); if (b) openSheet(Number(b.dataset.hole)); });
 $('#steps').addEventListener('click', (e) => {
   const b = e.target.closest('[data-step]'); if (!b) return;

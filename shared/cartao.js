@@ -22,7 +22,7 @@ const css = `
 @media (min-width: 640px) { .paper { flex-direction: row; gap: 8px; } .paper th:first-child { width: 64px; font-size: 12px; } }
 #fed { width: min(460px, 94vw); max-height: 94dvh; overflow: auto; box-sizing: border-box; margin: auto; padding: 16px; border: 0; border-radius: 20px; background: #fdf9ea; color: #0f3d2e; font: 500 16px/1.35 system-ui, sans-serif; }
 #fed::backdrop { background: #0009; }
-#fed h2 { margin: 0 0 8px; font-size: 20px; }
+#fed h2 { margin: 0 0 8px; font-size: 20px; outline: none; }
 #fed h2 + p, #fed p { margin: 8px 0; }
 #fed h3 { margin: 20px 0 0; font-size: 18px; }
 #fed [hidden] { display: none; }
@@ -226,52 +226,61 @@ export async function sendFile(file) {
   return true;
 }
 
-/** Who marks whom, and the round ready to be typed at my.cbgolfe.com.br. `save` gets the names as they change; `done` runs when it closes. */
-export function openFederation({ club, date, tee, par, si, handicap, mine, theirs, people, save, done }) {
+/** A sheet over the card. `done` runs when it closes. */
+function openSheetOf(title, html, done) {
   addCardStyle();
   document.getElementById('fed')?.remove();
-  const box = document.createElement('dialog'), card = { club, date, tee, par, si, handicap, mine, theirs };
-  let now = { ...NOBODY, ...people };
-  const missing = mine.filter((s) => !s).length, half = (from) => mine.slice(from, from + 9);
+  const box = document.createElement('dialog');
   box.id = 'fed'; box.setAttribute('aria-labelledby', 'fed-title');
-  box.innerHTML = `<h2 id="fed-title">Jogadores</h2>${peopleFields(now)}<hr>
-    <h2>Enviar o cartão</h2>${missing ? `<p><b>${missing === 1 ? 'Falta 1 buraco' : `Faltam ${missing} buracos`}</b> no seu score.</p>` : ''}
-    <label class="whose">De quem<select name="whose"></select></label>
-    <button class="send" type="button">Enviar cartão em imagem</button><p>WhatsApp, e-mail ou outro app do celular.</p>
+  box.innerHTML = `<h2 id="fed-title" tabindex="-1" autofocus>${title}</h2>${html}<button class="shut" type="button">Pronto</button>`;
+  box.querySelector('.shut').addEventListener('click', () => box.close());
+  box.addEventListener('close', () => { box.remove(); done(); });
+  document.body.append(box); box.showModal(); box.scrollTop = 0;
+  return (selector) => box.querySelector(selector);
+}
+const holesLeft = (list) => { const n = list.filter((s) => !s).length; return n === 1 ? 'Falta 1 buraco' : n ? `Faltam ${n} buracos` : ''; };
+const sendImage = (card) => cardImage(card).toBlob((blob) => void sendFile(new File([blob], `cartao-${card.club.id}-${card.date.split('/').reverse().join('-')}.png`, { type: 'image/png' })));
+
+/** Who plays and who marks whom. `save` gets the names as they change. */
+export function openPlayers({ people, save, done }) {
+  let now = { ...NOBODY, ...people };
+  const $ = openSheetOf('Jogadores', peopleFields(now), () => { rememberPeople(now); done(); });
+  wirePeople($('.people').parentElement, now, (names) => { now = { ...names, email: now.email }; save(now); });
+}
+
+/** The card as a picture or an e-mail, of everybody or of one player. */
+export function openSend({ people, save, done, ...rest }) {
+  let now = { ...NOBODY, ...people };
+  const others = othersOf(now, rest.theirs), left = holesLeft(rest.mine);
+  const $ = openSheetOf('Enviar o cartão', `${left ? `<p><b>${left}</b> no seu score.</p>` : ''}${now.me ? '' : '<p>O cartão vai sem o seu nome. Para pôr, feche e toque em <b>Jogadores</b>.</p>'}
+    <label class="whose" ${others.length ? '' : 'hidden'}>De quem<select name="whose"><option value="all">Todos os jogadores</option><option value="me">${now.me ? `Só ${esc(now.me)}` : 'Só o meu'}</option>${others.map((o) => `<option value="${OTHERS[o.k]}">Só ${esc(o.name)}</option>`).join('')}</select></label>
+    <button class="send" type="button">Enviar em imagem</button><p>WhatsApp, e-mail ou outro app do celular.</p><hr>
     <label>E-mail de quem recebe (fica guardado)<input name="email" type="email" inputmode="email" autocomplete="off" maxlength="80" value="${esc(now.email)}"></label>
-    <a class="go-fed mail">Escrever e-mail com o score</a><p>Abre o seu e-mail com tudo escrito. Confira e toque em enviar.</p><hr>
-    <h2>Lançar na Federação</h2>
-    <a class="go-fed" href="https://my.cbgolfe.com.br" target="_blank" rel="noopener noreferrer">Abrir my.cbgolfe.com.br</a>
+    <a class="go-fed mail">Escrever e-mail com o score</a><p>Abre o seu e-mail com tudo escrito. Confira e toque em enviar.</p>`, () => { rememberPeople(now); done(); });
+  const chosen = () => cardOf({ ...rest, people: now }, $('[name=whose]').value);
+  const write = () => { const card = chosen(), { me } = card.people; $('.mail').href = `mailto:${encodeURIComponent(now.email)}?subject=${encodeURIComponent(`Cartão ${card.club.name} ${card.date}${me ? ` - ${me}` : ''}`)}&body=${encodeURIComponent(cardText(card).replace(/\n/g, '\r\n'))}`; };
+  write();
+  $('[name=whose]').addEventListener('change', write);
+  $('[name=email]').addEventListener('input', (e) => { now = { ...now, email: e.target.value.trim() }; write(); save(now); });
+  $('.send').addEventListener('click', () => sendImage(chosen()));
+}
+
+/** The round ready to be typed at my.cbgolfe.com.br. */
+export function openFederation({ people, done, ...rest }) {
+  const { club, date, tee, mine } = rest, now = { ...NOBODY, ...people }, left = holesLeft(mine), half = (from) => sum(mine.slice(from, from + 9)) || '–';
+  const marker = [now.marker || now.marks, now.markerId && `nº ${now.markerId}`].filter(Boolean).join(', ');
+  const $ = openSheetOf('Lançar na Federação', `<a class="go-fed" href="https://my.cbgolfe.com.br" target="_blank" rel="noopener noreferrer">Abrir my.cbgolfe.com.br</a>
     <h3>1. Antes de jogar</h3><p>Em <b>Cartões</b>, toque em <b>Registrar Novo Cartão</b>:</p>
     <dl><dt>Data</dt><dd>${esc(date)}</dd><dt>Horário</dt><dd>o da sua saída</dd><dt>Campo</dt><dd>${esc(club.name)}</dd><dt>Tee</dt><dd>${esc(tee)}</dd><dt>Buracos</dt><dd>18</dd><dt>Volta para Handicap</dt><dd>Sim</dd></dl>
-    <h3>2. Marcador</h3><p class="who"></p><button class="copy-id" type="button">Copiar o nº de filiação</button>
+    <h3>2. Marcador</h3><p class="who">${esc(marker) || 'Feche e preencha em <b>Jogadores</b>.'}</p><button class="copy-id" type="button" ${now.markerId ? '' : 'hidden'}>Copiar o nº de filiação</button>
     <h3>3. Score</h3><p>Em <b>Resultados</b>, digite buraco a buraco:</p>
     <ol>${mine.map((s, i) => `<li><small>${i + 1}</small>${s || '–'}</li>`).join('')}</ol>
-    <p>${missing === 18 ? 'Os números aparecem aqui quando você marcar o cartão.' : `Ida ${sum(half(0)) || '–'} + volta ${sum(half(9)) || '–'} = <b>${sum(mine)}</b>${missing ? `. <b>${missing === 1 ? 'Falta 1 buraco' : `Faltam ${missing} buracos`}.</b>` : ''}`}</p>
+    <p>${sum(mine) || mine.includes('X') ? `Ida ${half(0)} + volta ${half(9)} = <b>${sum(mine)}</b>${left ? `. <b>${left}.</b>` : ''}` : 'Os números aparecem aqui quando você marcar o cartão.'}</p>
     ${mine.includes('X') ? '<p>X é bola levantada: confira com o clube como lançar.</p>' : ''}
     <button class="picture" type="button">Cartão em imagem, para anexar</button>
-    <h3>4. Envio</h3><p>Em <b>Cartões</b>, toque em <b>Enviar</b>. Quem aprova é o clube.</p>
-    <button class="shut" type="button">Fechar</button>`;
-  const $ = (s) => box.querySelector(s);
-  const chosen = () => cardOf({ ...card, people: now }, $('[name=whose]').value);
-  const who = () => {
-    const select = $('[name=whose]'), kept = select.value, others = othersOf(now, theirs);
-    select.innerHTML = '<option value="all">Todos os jogadores</option>' + [['me', now.me || 'Só o meu'], ...others.map((o) => [OTHERS[o.k], o.name])].map(([key, name]) => `<option value="${key}">${key === 'me' && !now.me ? '' : 'Só '}${esc(name)}</option>`).join('');
-    select.value = [...select.options].some((o) => o.value === kept) ? kept : 'all';
-    $('.whose').hidden = !others.length;
-    const { people: { me } } = chosen();
-    $('.who').textContent = [now.marker || now.marks, now.markerId && `nº ${now.markerId}`].filter(Boolean).join(', ') || 'Preencha o nome e o número no começo desta tela.'; $('.mail').href = `mailto:${encodeURIComponent(now.email)}?subject=${encodeURIComponent(`Cartão ${club.name} ${date}${me ? ` - ${me}` : ''}`)}&body=${encodeURIComponent(cardText(chosen()).replace(/\n/g, '\r\n'))}`; $('.copy-id').hidden = !now.markerId; $('.copy-id').textContent = 'Copiar o nº de filiação';
-  };
-  who();
-  $('[name=whose]').addEventListener('change', who);
-  const change = (names) => { now = { ...names, email: now.email }; who(); save(now); };
-  wirePeople(box, now, change);
-  $('[name=email]').addEventListener('input', (e) => { now = { ...now, email: e.target.value.trim() }; change(now); });
+    <h3>4. Envio</h3><p>Em <b>Cartões</b>, toque em <b>Enviar</b>. Quem aprova é o clube.</p>`, done);
   $('.copy-id').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(now.markerId); $('.copy-id').textContent = 'Copiado ✓'; } catch { $('.copy-id').textContent = 'Não consegui copiar'; }
   });
-  box.querySelectorAll('.picture, .send').forEach((button) => button.addEventListener('click', () => cardImage(button.matches('.picture') ? cardOf({ ...card, people: now }, 'me') : chosen()).toBlob((blob) => void sendFile(new File([blob], `cartao-${club.id}-${date.split('/').reverse().join('-')}.png`, { type: 'image/png' })))));
-  $('.shut').addEventListener('click', () => box.close());
-  box.addEventListener('close', () => { box.remove(); rememberPeople(now); done(); });
-  document.body.append(box); box.showModal(); box.scrollTop = 0;
+  $('.picture').addEventListener('click', () => sendImage(cardOf({ ...rest, people: now }, 'me')));
 }

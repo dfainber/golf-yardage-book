@@ -99,7 +99,7 @@ text.left { fill: #000; }
 .sim { position: absolute; left: 12px; bottom: 92px; width: 150px; padding: 4px 8px; border-radius: 8px; background: #fffc; font-size: 12px; }
 .sim input { min-height: 0; padding: 0; border: 0; }
 
-#to-install, #federation { background: #f07f1e; color: #000; border-color: #f07f1e; }
+#to-install, #send { background: #f07f1e; color: #000; border-color: #f07f1e; }
 #to-install { margin-bottom: 12px; }
 .links { display: flex; justify-content: space-between; }
 .version { margin-top: 24px; font-size: 14px; text-align: center; }

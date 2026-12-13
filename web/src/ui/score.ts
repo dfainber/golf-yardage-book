@@ -1,8 +1,8 @@
-import { esc, othersOf } from '../../../shared/cartao.js';
+import { esc, openPlayers, othersOf } from '../../../shared/cartao.js';
 import { saveRound } from '../db';
 import { setTheirs, theirScores, totals, type Round } from '../round';
 import type { Gross } from '../whs';
-import { openPlayers } from './history';
+import { openOver } from './history';
 
 const receives = (strokes: number): string => {
   if (strokes === 0) return 'Sem golpe neste buraco';
@@ -38,7 +38,7 @@ function stepper(round: Round, i: number): string {
 
 export function wireScore(root: HTMLElement, round: Round, i: number, redraw: () => void): void {
   root.querySelector('.add-player')?.addEventListener('click', () => {
-    openPlayers(round, redraw);
+    openOver(openPlayers, round, redraw);
     document.querySelector<HTMLElement>('#fed [name=marks]')?.focus();
   });
   const { par } = round.holes[i];

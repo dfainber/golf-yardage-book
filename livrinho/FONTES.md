@@ -29,6 +29,7 @@ Nos outros estados não achamos relevo fino aberto. Vale perguntar à prefeitura
 | Onde | Fonte | Resolução e observação |
 |---|---|---|
 | Uruguai | [IDEuy](https://visualizador.ide.uy/) | 2,5 m, país inteiro: curvas e desnível |
+| Argentina | [IGN](https://www.ign.gob.ar/NuestrasActividades/Geodesia/ModeloDigitalElevaciones/Introduccion), no visor [Argenmap](https://mapa.ign.gob.ar/) | 5 m em algumas regiões, como a Grande Buenos Aires. Num campo de Pilar, o relevo de 5 m inclui casas e árvores: não serve para o green. Há também 50 cm, feito com drone, em poucos lugares. O mesmo voo tem foto aérea boa, com 25 cm por pixel |
 | Estados Unidos | [USGS, The National Map](https://apps.nationalmap.gov/downloader/) | 1 m onde houver laser (a confirmar por região) |
 | Canadá | [CanElevation, na AWS](https://registry.opendata.aws/canelevation-dem/) | 1 m, principalmente no sul do país |
 | México | [INEGI](https://inegi.org.mx/contenidos/temas/relieve/continental/doc/lidar_terreno.pdf) | 5 m, parte do país |
@@ -44,7 +45,9 @@ Nos outros estados não achamos relevo fino aberto. Vale perguntar à prefeitura
 | Austrália | [Elvis](https://elevation.fsdf.org.au/) | Varia por região, a confirmar |
 | Nova Zelândia | [LINZ](https://data.linz.govt.nz/) | 1 m, onde houver laser |
 
-Na Argentina só achamos o modelo nacional de 30 m, que não serve. Para os demais, dois bons pontos de partida: [OpenTopography](https://opentopography.org/) e a lista [Awesome-DEM](https://github.com/DahnJ/Awesome-DEM).
+Na província de Buenos Aires, um levantamento a laser da bacia do rio Luján, que inclui Pilar, foi [licitado em 2025](https://www.gba.gob.ar/infraestructura/noticias/provincia_licit%C3%B3_el_relevamiento_a%C3%A9reo_%E2%80%9Clidar%E2%80%9D_para_la_cuenca_del_r%C3%ADo_luj%C3%A1n); não achamos o resultado publicado.
+
+Para os demais, dois bons pontos de partida: [OpenTopography](https://opentopography.org/) e a lista [Awesome-DEM](https://github.com/DahnJ/Awesome-DEM).
 
 ## Qualquer lugar
 
@@ -53,5 +56,18 @@ Na Argentina só achamos o modelo nacional de 30 m, que não serve. Para os dema
 | Traçado | [OpenStreetMap](https://wiki.openstreetmap.org/wiki/Tag:leisure%3Dgolf_course), buscando no [overpass turbo](https://overpass-turbo.eu/) | De campo completo a só o contorno. Licença ODbL: citar a fonte |
 | Foto aérea | [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) | Cobre o mundo; a nitidez e a data mudam muito de lugar para lugar |
 | Cartão | O clube; nos Estados Unidos, talvez a [OpenGolfAPI](https://opengolfapi.org/) | Conferir sempre com o cartão do clube |
+
+## Campos já marcados no OpenStreetMap
+
+Contagem de 13/12/2026: campos com 9 ou mais greens **e** 9 ou mais tees marcados. A precisão não foi conferida. Na República Dominicana, dados de maio de 2026.
+
+| País | Campos |
+|---|---|
+| Espanha | 184, dos quais 128 com 18 ou mais de cada |
+| Argentina | 22 |
+| Brasil | 7 |
+| República Dominicana | 4 |
+
+Muitos outros têm só os greens, o que já adianta bastante: os tees saem da foto e do cartão.
 
 Testou alguma? Conte numa *issue*: qual campo, se baixou e se encaixou na foto.

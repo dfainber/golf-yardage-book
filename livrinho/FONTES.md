@@ -64,7 +64,7 @@ Contagem de 13/12/2026: campos com 9 ou mais greens **e** 9 ou mais tees marcado
 | País | Campos |
 |---|---|
 | Espanha | 184, dos quais 128 com 18 ou mais de cada |
-| Argentina | 22 |
+| Argentina | 19 |
 | Brasil | 7 |
 | República Dominicana | 4 |
 

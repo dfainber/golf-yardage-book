@@ -30,6 +30,12 @@ export function scoreFeedback() {
   };
 }
 
+/** What can be done to the score of `who`, the last player touched; `name` only when there is more than one. */
+export const editButtons = (who, score, name) => {
+  const whose = name ? `<small>${name}</small>` : '';
+  return `<div class="edits"><button type="button" data-do="pickup" data-who="${who}" aria-pressed="${score === 'X'}">Bola levantada${whose}</button><button type="button" data-do="clear" data-who="${who}" ${score ? '' : 'disabled'}>Limpar${whose}</button><button type="button" data-undo disabled>Desfazer</button></div>`;
+};
+
 // Putts and penalty strokes: mine only, off until asked for, and never added to the score.
 const STATS = { putts: 'Putts', penalties: 'Penalidades' };
 export const statsOn = () => { try { return localStorage.getItem('stats') === '1'; } catch { return false; } };

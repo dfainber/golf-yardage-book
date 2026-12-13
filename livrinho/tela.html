@@ -54,15 +54,11 @@ nav .go { flex: 0 0 48px; font-size: 36px; font-weight: 400; }
 #sheet #to-marker { width: 100%; margin-top: 12px; background: none; color: inherit; font-size: 16px; text-decoration: underline; }
 #card #to-send { width: 100%; margin-top: 4px; font-size: 17px; background: #f07f1e; color: #000; }
 #card .two { margin-top: 8px; }
-#sheet .undo { display: grid; grid-template-columns: 1fr 120px; gap: 8px; align-items: center; margin-top: 8px; }
-#sheet .undo .saved { margin: 0; text-align: left; }
-#sheet .undo button { min-height: 44px; font-size: 16px; }
-#sheet .undo button:disabled { visibility: hidden; }
-#sheet.many .stats-of { grid-column: 1 / -1; }
+#sheet .edits [aria-pressed=true] { background: #0f3d2e; color: #fdf9ea; }
 #sheet output { font-size: 64px; font-weight: 700; line-height: 1; }
 .two { grid-template-columns: 1fr 1fr !important; margin-top: 12px; }
 dialog .two button { font-size: 16px; }
-dialog .two .plain, #sheet .undo button { background: none; border: 2px solid #0f3d2e; color: #0f3d2e; }
+dialog .two .plain, .edits button { background: none; border: 2px solid #0f3d2e; color: #0f3d2e; }
 /* always in sight, whatever the size of the card; one row when the phone is on its side */
 #card .acts { display: block; position: sticky; bottom: -16px; margin: 4px 0 -16px; padding: 4px 0 12px; background: #fdf9ea; }
 @media (max-height: 500px) {
@@ -89,7 +85,10 @@ dialog button[aria-current] { background: #f07f1e; color: #000; }
 #menu-dialog .saved { grid-column: 1 / -1; }
 dialog .wide { grid-column: span 3; font-size: 16px; }
 @media (max-height: 500px) { /* the phone on its side: players two by two, buttons beside the map */
-  #sheet { max-height: 100dvh; overflow: auto; }
+  #sheet { max-height: 100dvh; overflow: auto; padding-top: 8px; }
+  #sheet h2 { margin-bottom: 4px; }
+  #sheet .edits, #sheet > .two { margin-top: 8px; }
+  #sheet.many .step button, #sheet .edits button, #sheet > .two button { min-height: 44px; }
   #sheet > .two { position: sticky; bottom: -8px; background: #fdf9ea; box-shadow: 0 0 0 8px #fdf9ea; }
   #sheet.many { width: min(780px, 100vw); }
   #sheet.many #steps { grid-template-columns: 1fr 180px 1fr 180px; column-gap: 16px; }
@@ -115,7 +114,7 @@ dialog .wide { grid-column: span 3; font-size: 16px; }
 <p id="hint" role="status" hidden>Toque na página para ver o score e os botões</p>
 <dialog id="menu-dialog" aria-label="Ir para"><figure></figure><div></div></dialog>
 <dialog id="card" aria-label="Cartão"><h2>Cartão</h2><div class="halves"></div><p id="unsaved" class="saved error" role="alert" hidden>Não estou conseguindo salvar neste celular. O cartão vale só enquanto o livro estiver aberto: anote em outro lugar.</p><div id="totals"></div><div id="switch"></div><div class="acts"><button id="to-send">Enviar o cartão</button><div class="two"><button class="plain" id="to-players">Jogadores</button><button class="plain" id="to-fed">Federação</button></div><div class="two"><button class="plain" id="wipe">Apagar cartão</button><button data-close>Fechar</button></div></div></dialog>
-<dialog id="sheet" aria-label="Score do buraco"><h2></h2><div id="steps"></div><div class="undo"><p class="saved" role="status"></p><button class="plain" data-undo disabled>Desfazer</button></div><button id="to-marker">Marcar também o score de outro jogador</button><div class="two"><button class="plain" id="to-card">Ver cartão</button><button data-close>Fechar</button></div></dialog>
+<dialog id="sheet" aria-label="Score do buraco"><h2></h2><div id="steps"></div><p class="saved" role="status"></p><button id="to-marker">Marcar também o score de outro jogador</button><div class="two"><button class="plain" id="to-card">Ver cartão</button><button data-close>Fechar</button></div></dialog>
 <script>
 {{CARTAO}}
 {{EDIT}}
@@ -129,40 +128,42 @@ let at = clamp(Number(location.hash.slice(1) || kept()) || 0);
 // The score card: strokes only, kept on this phone. Net and points are the other app's job.
 const PAR = {{PAR}}, SI = {{SI}};
 const stored = (key, empty) => { try { return JSON.parse(localStorage.getItem(key)) ?? empty; } catch { return empty; } };
-const eighteen = (list) => Array.from({ length: 18 }, (_, i) => (Number.isInteger(list?.[i]) && list[i] > 0 && list[i] < 20 ? list[i] : 0));
+const eighteen = (list) => Array.from({ length: 18 }, (_, i) => (list?.[i] === 'X' || (Number.isInteger(list?.[i]) && list[i] > 0 && list[i] < 20) ? list[i] : 0)); // 0: no score; X: ball picked up
 const CARD = 'card-now', OLD = ['card', 'card-other', 'card-third', 'card-fourth']; // until 13/12/2026 each list had its own key
 const load = () => {
   const kept = stored(CARD, null) ?? { lists: OLD.map((key) => stored(key)), people: stored('card-people', {}), day: stored('card-day', '') };
   return { lists: OLD.map((_, k) => eighteen(kept.lists?.[k])), people: { ...lastPeople(), ...kept.people }, day: kept.day || '', stats: readStats(kept.stats) }; // lists: mine first, then in the order of OTHERS
 };
-let card = load(), unsaved = false, editing = 0;
+let card = load(), unsaved = false, editing = 0, picked = 0; // picked: whose "picked up" and "clear" are, the last one touched
 const feedback = scoreFeedback();
 const today = () => new Date().toLocaleDateString('pt-BR');
 const hole = () => (at >= 2 && at <= 19 ? at - 2 : -1); // spreads: cover, how to read, 18 holes, back
-const add = (list, from, to) => list.slice(from, to).reduce((a, b) => a + b, 0);
 const versus = (list) => { // only the holes already played
+  if (list.includes('X')) return 'com bola levantada';
   const d = list.reduce((sum, n, i) => sum + (n ? n - PAR[i] : 0), 0);
   return d > 0 ? `+${d}` : d < 0 ? `−${-d}` : 'par';
 };
 const paint = () => {
   const { lists, people, stats } = card, [strokes] = lists, h = hole(), n = h < 0 ? 0 : strokes[h], others = othersOf(people, lists.slice(1)).map((o) => ({ ...o, k: o.k + 1 })), both = others.length > 0;
   $('#score').textContent = h < 0 ? 'Cartão' : n || 'Score';
-  $('#score').classList.toggle('done', n > 0);
+  $('#score').classList.toggle('done', !!n);
   $('#score').setAttribute('aria-label', h < 0 ? 'Abrir o cartão' : n ? `Score do buraco ${h + 1}: ${n}` : `Marcar o score do buraco ${h + 1}`);
   const players = [{ k: 0, name: both ? people.me || 'Você' : '', scores: strokes }, ...others];
   $('#sheet h2').textContent = `Buraco ${editing + 1} · par ${PAR[editing]}`;
   $('#sheet').className = both ? (players.length > 2 ? 'many' : 'both') : '';
+  if (!players.some((p) => p.k === picked)) picked = 0;
   const on = Object.entries(document.activeElement?.dataset ?? {});
-  $('#steps').innerHTML = players.map((p) => `${both ? `<p class="who">${esc(p.name)}</p>` : ''}<div class="step"><button data-step="-1" data-who="${p.k}" aria-label="${esc(p.name)} uma a menos">−</button><output aria-live="polite">${p.scores[editing] || '–'}</output><button data-step="1" data-who="${p.k}" aria-label="${esc(p.name)} uma a mais">+</button></div>`).join('') + statRows(stats, editing);
+  $('#steps').innerHTML = players.map((p) => `${both ? `<p class="who${p.k === picked ? ' picked' : ''}">${esc(p.name)}</p>` : ''}<div class="step"><button data-step="-1" data-who="${p.k}" aria-label="${esc(p.name)} uma a menos">−</button><output aria-live="polite">${p.scores[editing] || '–'}</output><button data-step="1" data-who="${p.k}" aria-label="${esc(p.name)} uma a mais">+</button></div>`).join('') + editButtons(picked, lists[picked][editing], both ? esc(firstName(players.find((p) => p.k === picked).name)) : '') + statRows(stats, editing);
+  feedback.connect($('#sheet'));
   if (on.length) $(on.map(([key, value]) => `[data-${key}="${value}"]`).join(''))?.focus(); // the redraw dropped the focus
   const cells = (f) => players.map(f).join(''), first = (p) => (p.k ? esc(firstName(p.name)) : 'Você');
   $('#card .halves').innerHTML = paperCard([numberRow('Par', PAR), numberRow('Índice', SI, false), ...statLists(stats).map(([label, list]) => numberRow(label, list)), ...players.map((p) => scoreRow(both ? (p.k ? firstName(p.name) : 'Você') : 'Score', p.scores, PAR))],
     (i) => `<button data-hole="${i}" aria-label="Buraco ${i + 1}, par ${PAR[i]}${cells((p) => `, ${both ? first(p) : 'score'} ${p.scores[i] || 'sem score'}`)}">${i + 1}</button>`);
   $('#unsaved').hidden = !unsaved;
-  $('#totals').innerHTML = cells((p) => { const played = p.scores.filter(Boolean).length; return `<p class="total"><span>${both ? `${first(p)}: ` : ''}${played === 18 ? 'Total' : `${played} de 18 buracos`}</span><span><b>${add(p.scores, 0, 18) || '–'}</b> ${played ? `(${versus(p.scores)})` : ''}</span></p>`; });
+  $('#totals').innerHTML = cells((p) => { const played = p.scores.filter(Boolean).length; return `<p class="total"><span>${both ? `${first(p)}: ` : ''}${played === 18 ? 'Total' : `${played} de 18 buracos`}</span><span><b>${sum(p.scores) || '–'}</b> ${played ? `(${versus(p.scores)})` : ''}</span></p>`; });
 };
 const openCard = () => { $('#wipe').textContent = 'Apagar cartão'; paint(); $('#card').showModal(); };
-const openSheet = (h) => { editing = h; paint(); $('#sheet').showModal(); };
+const openSheet = (h) => { editing = h; picked = 0; paint(); $('#sheet').showModal(); };
 /** Changes the card as it is on the phone now (another tab may have written), all of it or nothing. Without storage it goes on in memory, and says so. */
 const change = (edit) => {
   if (!unsaved) card = load();
@@ -180,7 +181,6 @@ const setCell = (what, read, write, to, expected) => {
 addEventListener('storage', () => { if (!unsaved) { card = load(); paint(); } });
 const over = (sheet) => sheet({ club: {{CLUB}}, date: card.day || today(), tee: '{{TEE}}', par: PAR, si: SI, mine: card.lists[0], theirs: card.lists.slice(1), people: card.people, done: paint,
   save: (names, move) => change((c) => { c.people = names; if (move) c.lists = [c.lists[0], ...move(c.lists.slice(1)).map(eighteen)]; }) });
-feedback.connect($('#sheet'));
 $('#switch').innerHTML = statSwitch(); wireStatSwitch($('#switch'), () => paint());
 $('#score').addEventListener('click', () => (hole() < 0 ? openCard() : openSheet(hole())));
 $('#to-card').addEventListener('click', () => { $('#sheet').close(); openCard(); });
@@ -191,9 +191,11 @@ $('#to-marker').addEventListener('click', () => { over(openPlayers); $('#fed [na
 $('#card .halves').addEventListener('click', (e) => { const b = e.target.closest('[data-hole]'); if (b) openSheet(Number(b.dataset.hole)); });
 $('#steps').addEventListener('click', (e) => {
   const b = e.target.closest('button'), h = editing, what = `Buraco ${h + 1}`; if (!b) return;
-  const { who, step, stat, by } = b.dataset;
+  const { who, step, stat, by, do: act } = b.dataset;
+  if ('undo' in b.dataset) return;
+  if (who) picked = Number(who);
   if (stat) setCell(what, (c) => c.stats?.[stat][h] ?? null, (c, value) => { (c.stats ??= newStats())[stat][h] = value; }, (old) => stepStat(old, Number(by)));
-  else setCell(what, (c) => c.lists[who][h], (c, value) => { c.lists[who][h] = value; c.day ||= today(); }, (old) => (old ? Math.min(19, old + Number(step)) : PAR[h])); // the first tap writes the par; below 1 clears
+  else setCell(what, (c) => c.lists[who][h], (c, value) => { c.lists[who][h] = value; c.day ||= today(); }, (old) => (act === 'clear' || (act && old === 'X') ? 0 : act ? 'X' : old && old !== 'X' ? Math.min(19, old + Number(step)) : PAR[h])); // the first tap writes the par; below 1 clears
 });
 $('#wipe').addEventListener('click', (e) => {
   if (e.target.textContent !== 'Apagar mesmo?') { e.target.textContent = 'Apagar mesmo?'; return; }
@@ -269,6 +271,8 @@ document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (
 const extra = (label, action) => { const b = document.createElement('button'); b.className = 'wide'; b.textContent = label; b.addEventListener('click', () => { menu.close(); action(); }); grid.append(b); };
 extra('Cartão', () => openCard());
 extra('Tela cheia', () => clean(true));
+// Past rounds are kept by the other app, at the same address with another first name.
+if (location.host.startsWith('yardagebook.')) { extra('Rodadas anteriores, no GPS', () => open(`${location.origin.replace('yardagebook.', 'golf.')}/?rodadas#/`, '_blank')); grid.lastElementChild.style.gridColumn = '1 / -1'; }
 if (navigator.serviceWorker) { const line = document.createElement('p'); line.className = 'saved wide'; line.setAttribute('role', 'status'); grid.append(line); $('#where').addEventListener('click', () => void offline(line, ['/'])); }
 
 // A tap on the page hides everything, the browser's own bars too where it lets us (not on the iPhone: there, only from the icon).

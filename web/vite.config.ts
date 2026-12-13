@@ -27,7 +27,7 @@ function installCard(): Plugin {
     TEXT: 'Distâncias pelo GPS e cartão de score. Instale no celular: abre em tela cheia e funciona sem internet no campo.',
     LATER: 'Usar sem instalar',
     EXTRA: '',
-    WHEN: 'true', // also when the tab comes back to an open round
+    WHEN: "!location.search.includes('rodadas')", // also when the tab comes back to an open round; not over the rounds, when the book asks for them
     REGISTER: '', // vite-plugin-pwa does it
   };
   const card = () => readFileSync(new URL('../shared/instalar.html', import.meta.url), 'utf8').replace(/\{\{(\w+)\}\}/g, (_, key: string) => fill[key]);

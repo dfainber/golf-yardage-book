@@ -1,5 +1,5 @@
 import { addCardStyle, esc, firstName, openPlayers, othersOf } from '../../../shared/cartao.js';
-import { editCell, newStats, scoreFeedback, statRows, stepStat, type Stat } from '../../../shared/score-edit.js';
+import { editButtons, editCell, newStats, scoreFeedback, statRows, stepStat, type Stat } from '../../../shared/score-edit.js';
 import { patchRound } from '../db';
 import { setTheirs, theirScores, totals, type Round } from '../round';
 import type { Gross } from '../whs';
@@ -21,11 +21,11 @@ export function steppers(round: Round, i: number): string {
   addCardStyle();
   const others = othersOf(round.people, theirScores(round)), players = [{ who: 0, name: round.people?.me || 'Você' }, ...others.map((o) => ({ who: o.k + 1, name: o.name }))];
   if (!players.some((p) => p.who === picked)) picked = 0;
-  const now = scoreOf(round, picked, i), whose = others.length ? `<small>${esc(firstName(players.find((p) => p.who === picked)!.name))}</small>` : '';
+  const whose = others.length ? esc(firstName(players.find((p) => p.who === picked)!.name)) : '';
   return `<div class="steppers ${others.length > 1 ? 'many' : others.length ? 'two' : ''}">
     ${players.map((p) => `${others.length ? `<p${p.who === picked ? ' class="picked"' : ''}>${esc(p.name)}</p>` : ''}${stepper(round, i, p.who, others.length ? `${esc(p.name)}: ` : '')}`).join('')}
     ${others.length ? '' : '<button class="add-player">+ Marcar também outro jogador</button>'}
-    <div class="edits"><button data-do="pickup" data-who="${picked}" aria-pressed="${now === 'X'}">Bola levantada${whose}</button><button data-do="clear" data-who="${picked}" ${now === null ? 'disabled' : ''}>Limpar${whose}</button><button data-undo disabled>Desfazer</button></div>
+    ${editButtons(picked, scoreOf(round, picked, i), whose)}
     ${statRows(round.stats, i)}</div>`;
 }
 

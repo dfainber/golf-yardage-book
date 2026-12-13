@@ -46,6 +46,11 @@ const css = `
 .people .chips, #fed .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .people .chips button, #fed .chips button { width: auto; min-height: 44px; margin: 0; padding: 4px 14px; border-width: 1px; border-radius: 22px; font-size: 15px; }
 .people summary { min-height: 32px; font-size: 14px; text-decoration: underline; cursor: pointer; }
+.edits { display: grid; grid-template-columns: 1.4fr 1fr 1.1fr; gap: 8px; margin-top: 12px; }
+.edits button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 48px; padding: 4px; font-size: 16px; line-height: 1.15; }
+.edits small { font-size: 12px; font-weight: 600; }
+.picked::before { content: '▸ '; }
+.many .edits, .many .stats-of { grid-column: 1 / -1; margin-top: 4px; }
 .stats-of { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin-top: 8px; }
 .stats-of div { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; text-align: center; }
 .stats-of span { grid-column: span 3; font-size: 14px; font-weight: 600; }

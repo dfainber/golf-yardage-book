@@ -5,7 +5,7 @@ import { leaveMap, showCourse, showMap } from './ui/map';
 import { showHole } from './ui/score';
 
 const app = document.querySelector<HTMLElement>('#app')!;
-const RESUME = 'resume'; // last round screen, so a killed app reopens on the same hole
+const RESUME = 'resume', DAY = 'resume-day'; // last screen of today's round or hole map, so a killed app reopens on the same hole
 
 const holeOf = (text?: string): number | undefined => (Number(text) >= 1 && Number(text) <= 18 ? Number(text) : undefined);
 
@@ -13,13 +13,14 @@ async function route(): Promise<void> {
   leaveMap();
   if (!location.hash) {
     const saved = localStorage.getItem(RESUME);
+    if (saved?.startsWith('#/mapa/') && localStorage.getItem(DAY) === today()) return location.replace(saved);
     const round = saved ? await getRound(saved.split('/')[2]) : undefined;
     if (saved && round?.date === today()) return location.replace(saved);
   }
 
   const [, view, id, screen, tab] = location.hash.split('/');
   const round = view === 'r' ? await getRound(id) : undefined;
-  if (round) localStorage.setItem(RESUME, location.hash);
+  if (round || view === 'mapa') { localStorage.setItem(RESUME, location.hash); localStorage.setItem(DAY, today()); }
   else localStorage.removeItem(RESUME);
 
   const hole = Number(screen);

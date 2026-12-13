@@ -58,6 +58,7 @@ nav .button { min-height: 72px; font-size: 24px; }
 .clean .top a, .clean .bar, .clean .memory, .clean .clear { display: none; }
 .map .gps { margin: 6px -12px 0; padding: 4px 8px; border-top: 2px solid #000; font-size: 13px; font-weight: 700; line-height: 1.15; }
 .gps.live { background: #1d6fe0; color: #fff; }
+.green:has(.wait) dd { opacity: .25; }
 .gps.bad { background: #ffd43b; }
 .green { position: absolute; top: 12px; right: 12px; min-width: 104px; padding: 8px 12px 0; overflow: hidden; border-radius: 14px; background: #fff; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; box-shadow: 0 1px 4px #0006; }
 .green.left { right: auto; left: 12px; top: 72px; }

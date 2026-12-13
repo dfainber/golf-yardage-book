@@ -12,24 +12,12 @@ import { esc, lastPeople } from '../../../shared/cartao.js';
 const { width, height } = maps;
 let watch: number | undefined;
 
-// The screen stays on while the map is open. The phone takes the lock back when the app is hidden, and may refuse it to save battery.
-let awake = false, lock: WakeLockSentinel | undefined;
-async function keepAwake(): Promise<void> {
-  if (!awake || lock || document.visibilityState !== 'visible') return;
-  try {
-    const got = await navigator.wakeLock?.request('screen');
-    if (!got) return;
-    if (!awake || lock) return void got.release();
-    lock = got;
-    got.addEventListener('release', () => { if (lock === got) lock = undefined; });
-  } catch { /* refused: the screen goes off as usual */ }
-}
-document.addEventListener('visibilitychange', () => void keepAwake());
+// The phone turns the screen off as usual. Back on, the position is the one of the last shot: ask again at once.
+let wake: (() => void) | undefined;
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake?.(); });
 
 export function leaveMap(): void {
-  awake = false;
-  void lock?.release();
-  lock = undefined;
+  wake = undefined;
   if (watch !== undefined) navigator.geolocation.clearWatch(watch);
   watch = undefined;
 }
@@ -199,9 +187,6 @@ export function showMap(app: HTMLElement, n: number, round?: Round): void {
   noteSheet.querySelector('.done')!.addEventListener('click', () => noteSheet.close());
   noteSheet.addEventListener('click', (event) => { if (event.target === noteSheet && event.clientY < noteSheet.getBoundingClientRect().top) noteSheet.close(); });
 
-  awake = true;
-  void keepAwake();
-
   if (round) {
     const sheet = app.querySelector<HTMLDialogElement>('.sheet:not(.note)')!, open = app.querySelector('.open')!;
     const score = () => {
@@ -233,13 +218,21 @@ export function showMap(app: HTMLElement, n: number, round?: Round): void {
   });
 
   if (!('geolocation' in navigator)) return say(`sem GPS<br>${fromTee}`, 'bad');
-  watch = navigator.geolocation.watchPosition(
-    ({ coords }) => place(toMap(h, coords.latitude, coords.longitude), coords.accuracy),
-    (error) => {
-      if (error.code === error.PERMISSION_DENIED) say(`GPS bloqueado<br>${fromTee}`, 'bad');
-      else if (onHole) say('GPS parado', 'bad'); // keeps the last position, but says it is old
-      else say(`sem sinal<br>${fromTee}`, 'bad');
-    },
-    { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 },
-  );
+  const listen = () => {
+    if (watch !== undefined) navigator.geolocation.clearWatch(watch);
+    watch = navigator.geolocation.watchPosition(
+      ({ coords }) => place(toMap(h, coords.latitude, coords.longitude), coords.accuracy),
+      (error) => {
+        if (error.code === error.PERMISSION_DENIED) say(`GPS bloqueado<br>${fromTee}`, 'bad');
+        else if (onHole) say('GPS parado', 'bad'); // keeps the last position, but says it is old
+        else say(`sem sinal<br>${fromTee}`, 'bad');
+      },
+      { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 },
+    );
+  };
+  wake = () => {
+    if (onHole) say('atualizando<br>GPS', 'bad wait'); // the old numbers fade until the new position comes
+    listen();
+  };
+  listen();
 }

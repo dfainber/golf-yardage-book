@@ -25,7 +25,9 @@ export function wirePeople(root: HTMLElement, people: People, changed: (people: 
 export function cardOf(card: Card, key: string): Card;
 export function cardText(card: Card): string;
 export function cardImage(card: Card): HTMLCanvasElement;
-export type Sheet = (card: Card & { save(people: People): void; done(): void }) => void;
+export function sum(list: Score[]): number | null;
+export function seats(before: People, after: People, theirs: Score[][]): { from: (number | null)[]; ask: number[] };
+export type Sheet = (card: Card & { save(people: People, move?: <T>(lists: T[][]) => (T | null)[][]): void; done(): void }) => void;
 export const openPlayers: Sheet;
 export const openSend: Sheet;
 export const openFederation: Sheet;

@@ -43,3 +43,11 @@ export function courseMenu(box, map, pick) {
     here(point) { svg.querySelector('.here')?.remove(); if (point) svg.insertAdjacentHTML('beforeend', `<circle class="here" cx="${point[0]}" cy="${point[1]}" r="2.4"/>`); },
   };
 }
+
+/** Says whether every one of `files` is kept on this phone, and looks again while they are still coming. */
+export async function offline(line, files, tries = 20) {
+  const kept = async () => !!(await navigator.serviceWorker?.getRegistration())?.active && (await Promise.all(files.map((f) => caches.match(f, { ignoreSearch: true })))).every(Boolean);
+  const ready = await kept().catch(() => false);
+  line.textContent = ready ? '✓ Guardado neste celular: funciona sem internet.' : tries ? 'Guardando para funcionar sem internet…' : 'Ainda não funciona sem internet. Abra com sinal antes de ir para o campo.';
+  if (!ready && tries) setTimeout(() => { if (line.isConnected) void offline(line, files, tries - 1); }, 1500);
+}

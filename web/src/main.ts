@@ -1,5 +1,5 @@
 import './style.css';
-import { getRound } from './db';
+import { allRounds, getRound } from './db';
 import { showCard, showHistory, showNewRound, today } from './ui/history';
 import { leaveMap, showCourse, showMap } from './ui/map';
 import { showHole } from './ui/score';
@@ -39,6 +39,14 @@ const start = () =>
     console.error(error);
     app.textContent = 'Não consegui abrir os dados salvos neste aparelho. Feche e abra o app de novo.';
   });
+
+/** A new version took over (public/refresh.js): show it, but never in the middle of typing or marking. */
+async function renew(): Promise<void> {
+  if (document.querySelector('dialog[open], form')) { setTimeout(renew, 5000); return; }
+  await allRounds().catch(() => {}); // waits for a score still being saved
+  location.reload();
+}
+navigator.serviceWorker?.addEventListener('message', ({ data }) => { if (data === 'new-version') void renew(); });
 
 addEventListener('hashchange', start);
 void start();

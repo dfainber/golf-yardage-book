@@ -1,4 +1,5 @@
 import type { People } from '../../shared/cartao.js';
+import type { Stats } from '../../shared/score-edit.js';
 import course from '@course/card.json';
 import club from '@course/club.json';
 import {
@@ -33,6 +34,7 @@ export interface Round {
   other?: Gross[]; // the player I mark
   more?: Gross[][]; // the third and the fourth
   people?: People;
+  stats?: Stats; // my putts and penalties, when I write them down
   updatedAt: string;
 }
 

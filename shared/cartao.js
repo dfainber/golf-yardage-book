@@ -46,6 +46,16 @@ const css = `
 .people .chips, #fed .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .people .chips button, #fed .chips button { width: auto; min-height: 44px; margin: 0; padding: 4px 14px; border-width: 1px; border-radius: 22px; font-size: 15px; }
 .people summary { min-height: 32px; font-size: 14px; text-decoration: underline; cursor: pointer; }
+.stats-of { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin-top: 8px; }
+.stats-of div { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; text-align: center; }
+.stats-of span { grid-column: span 3; font-size: 14px; font-weight: 600; }
+.stats-of button { width: 44px; min-height: 44px; margin: 0; padding: 0; border: 2px solid #0f3d2e; border-radius: 12px; background: #fff; color: #0f3d2e; font: 700 24px/1 system-ui, sans-serif; }
+.stats-of output { font-size: 24px !important; font-weight: 700; line-height: 1; }
+@media (max-height: 500px) { .stats-of div { grid-template-columns: 1fr 44px 44px 44px; } .stats-of span { grid-column: auto; text-align: left; } }
+.stat-switch { display: flex !important; align-items: center; gap: 12px; min-height: 48px; font-size: 16px; font-weight: 600; }
+.stat-switch input { width: 24px !important; height: 24px; min-height: 0 !important; margin: 0; accent-color: #0f3d2e; }
+.saved { min-height: 20px; margin: 6px 0 0; font-size: 14px; line-height: 20px; text-align: center; }
+.saved.error { color: #b91c1c; font-size: 16px; font-weight: 700; }
 #fed .shut { position: sticky; bottom: -8px; background: #0f3d2e; color: #fdf9ea; box-shadow: 0 0 0 8px #fdf9ea; }`;
 
 /** Names come from people: never straight into HTML. */
@@ -150,7 +160,8 @@ export function wirePeople(root, people, changed) {
   chips();
 }
 
-const sum = (list) => list.reduce((a, b) => a + (typeof b === 'number' ? b : 0), 0);
+/** null with a picked-up ball (X): those holes have no gross total. */
+export const sum = (list) => (list.includes('X') ? null : list.reduce((a, b) => a + (b || 0), 0));
 
 /** One line of the card: a player's scores, or numbers such as par and index (`adds` false: no sum). */
 export const scoreRow = (label, scores, par) => ({ label, score: true, values: scores, cells: scores.map((s, i) => mark(s, par[i])), adds: true });
@@ -226,14 +237,14 @@ export async function sendFile(file) {
   return true;
 }
 
-/** A sheet over the card. `done` runs when it closes. */
-function openSheetOf(title, html, done) {
+/** A sheet over the card. `done` runs when it closes; `leave` takes the place of closing at the button. */
+function openSheetOf(title, html, done, leave) {
   addCardStyle();
   document.getElementById('fed')?.remove();
   const box = document.createElement('dialog');
   box.id = 'fed'; box.setAttribute('aria-labelledby', 'fed-title');
   box.innerHTML = `<h2 id="fed-title" tabindex="-1" autofocus>${title}</h2>${html}<button class="shut" type="button">Pronto</button>`;
-  box.querySelector('.shut').addEventListener('click', () => box.close());
+  box.querySelector('.shut').addEventListener('click', () => (leave ?? (() => box.close()))());
   box.addEventListener('close', () => { box.remove(); done(); });
   document.body.append(box); box.showModal(); box.scrollTop = 0;
   return (selector) => box.querySelector(selector);
@@ -241,11 +252,33 @@ function openSheetOf(title, html, done) {
 const holesLeft = (list) => { const n = list.filter((s) => !s).length; return n === 1 ? 'Falta 1 buraco' : n ? `Faltam ${n} buracos` : ''; };
 const sendImage = (card) => cardImage(card).toBlob((blob) => void sendFile(new File([blob], `cartao-${card.club.id}-${card.date.split('/').reverse().join('-')}.png`, { type: 'image/png' })));
 
-/** Who plays and who marks whom. `save` gets the names as they change. */
-export function openPlayers({ people, save, done }) {
-  let now = { ...NOBODY, ...people };
-  const $ = openSheetOf('Jogadores', peopleFields(now), () => { rememberPeople(now); done(); });
-  wirePeople($('.people').parentElement, now, (names) => { now = { ...names, email: now.email }; save(now); });
+/** Scores go with the person, not with the place. `from[k]`: whose old list place k gets, null for a new one; `ask`: places where somebody new finds scores already there. */
+export function seats(before, after, theirs) {
+  const old = OTHERS.map((key) => before[key] || ''), now = OTHERS.map((key) => after[key] || ''), stays = now.map((name, k) => same(name, old[k]));
+  const was = now.map((name, k) => (!name || stays[k] ? -1 : old.findIndex((o, j) => !stays[j] && same(o, name))));
+  const from = now.map((_, k) => (was[k] >= 0 ? was[k] : was.includes(k) ? null : k));
+  return { from, ask: now.flatMap((name, k) => (name && !stays[k] && was[k] < 0 && from[k] === k && theirs[k].some(Boolean) ? [k] : [])) };
+}
+
+/** Who plays and who marks whom. `save` gets the names as they change and, at the end, how to move the lists of scores if somebody changed place. */
+export function openPlayers({ people, theirs, save, done }) {
+  const before = { ...NOBODY, ...people }, fresh = [];
+  let now = before;
+  const $ = openSheetOf('Jogadores', peopleFields(now), () => {
+    const from = seats(before, now, theirs).from.map((j, k) => (fresh.includes(k) ? null : j));
+    if (from.some((j, k) => j !== k)) save(now, (lists) => from.map((j, k) => (j === null ? lists[k].map(() => null) : lists[j])));
+    rememberPeople(now); done();
+  }, () => ask(seats(before, now, theirs).ask));
+  const box = $('.people').parentElement;
+  const ask = ([k, ...rest]) => {
+    if (k === undefined) return box.close();
+    const n = theirs[k].filter(Boolean).length, old = before[OTHERS[k]], name = esc(now[OTHERS[k]]);
+    box.innerHTML = `<h2 id="fed-title" tabindex="-1">De quem é o score?</h2><p>Já há <b>${n} ${n === 1 ? 'buraco marcado' : 'buracos marcados'}</b>${old ? ` para ${esc(old)}` : ' nesse lugar'}.</p>
+      <button type="button" data-new="">${old ? 'Só corrigi o nome' : `São de ${name}`}: manter</button><button type="button" data-new="1">${name} é outra pessoa: começar do zero</button>`;
+    box.onclick = (e) => { const b = e.target.closest('[data-new]'); if (!b) return; if (b.dataset.new) fresh.push(k); ask(rest); };
+    $('h2').focus();
+  };
+  wirePeople(box, now, (names) => { now = { ...names, email: now.email }; save(now); });
 }
 
 /** The card as a picture or an e-mail, of everybody or of one player. */
@@ -275,7 +308,7 @@ export function openFederation({ people, done, ...rest }) {
     <h3>2. Marcador</h3><p class="who">${esc(marker) || 'Feche e preencha em <b>Jogadores</b>.'}</p><button class="copy-id" type="button" ${now.markerId ? '' : 'hidden'}>Copiar o nº de filiação</button>
     <h3>3. Score</h3><p>Em <b>Resultados</b>, digite buraco a buraco:</p>
     <ol>${mine.map((s, i) => `<li><small>${i + 1}</small>${s || '–'}</li>`).join('')}</ol>
-    <p>${sum(mine) || mine.includes('X') ? `Ida ${half(0)} + volta ${half(9)} = <b>${sum(mine)}</b>${left ? `. <b>${left}.</b>` : ''}` : 'Os números aparecem aqui quando você marcar o cartão.'}</p>
+    <p>${mine.some(Boolean) ? `Ida ${half(0)} + volta ${half(9)} = <b>${sum(mine) ?? '–'}</b>${left ? `. <b>${left}.</b>` : ''}` : 'Os números aparecem aqui quando você marcar o cartão.'}</p>
     ${mine.includes('X') ? '<p>X é bola levantada: confira com o clube como lançar.</p>' : ''}
     <button class="picture" type="button">Cartão em imagem, para anexar</button>
     <h3>4. Envio</h3><p>Em <b>Cartões</b>, toque em <b>Enviar</b>. Quem aprova é o clube.</p>`, done);

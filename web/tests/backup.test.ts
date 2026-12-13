@@ -16,7 +16,7 @@ const file = (change: (data: any) => void, r = round(5, 'Ana')) => {
 };
 
 test('a backup comes back exactly as it went', () => {
-  const r = { ...round('X', 'Ana'), other: Array(18).fill(4), more: [Array(18).fill(null), Array(18).fill(6)] };
+  const r = { ...round('X', 'Ana'), other: Array(18).fill(4), more: [Array(18).fill(null), Array(18).fill(6)], stats: { putts: [0, ...Array(17).fill(2)], penalties: Array(18).fill(null) } };
   expect(readBackup(makeBackup({ rounds: [r], notes: { 3: 'curto' }, players: [{ name: 'Ana', id: '1' }] }))).toEqual({ rounds: [r], notes: { 3: 'curto' }, players: [{ name: 'Ana', id: '1' }], refused: 0 });
 });
 

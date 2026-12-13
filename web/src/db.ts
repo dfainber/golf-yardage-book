@@ -44,6 +44,25 @@ export const saveRound = (round: Round): Promise<void> => {
   return write((store) => store.put(round));
 };
 
+/** Reads the round as it is now and changes it in the same transaction: another open page may have saved since this one read it. `change` returns nothing when there is nothing to save. */
+export async function patchRound<T>(id: string, change: (round: Round) => T): Promise<{ data: Round; edited: T }> {
+  const store = await rounds('readwrite'), tx = store.transaction;
+  return new Promise((resolve, reject) => {
+    let saved: { data: Round; edited: T };
+    tx.oncomplete = () => (saved ? resolve(saved) : reject(new Error('round not found')));
+    tx.onabort = () => reject(tx.error);
+    const read: IDBRequest<Round | undefined> = store.get(id);
+    read.onsuccess = () => {
+      const data = read.result;
+      if (!data) return;
+      saved = { data, edited: change(data) };
+      if (saved.edited === undefined) return;
+      data.updatedAt = new Date().toISOString();
+      store.put(data);
+    };
+  });
+}
+
 /** From a backup: as they were, all or none. */
 export const restoreRounds = (list: Round[]): Promise<void> => write((store) => list.forEach((round) => store.put(round)));
 

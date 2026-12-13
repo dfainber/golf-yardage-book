@@ -54,10 +54,15 @@ nav .go { flex: 0 0 48px; font-size: 36px; font-weight: 400; }
 #sheet #to-marker { width: 100%; margin-top: 12px; background: none; color: inherit; font-size: 16px; text-decoration: underline; }
 #card #to-send { width: 100%; margin-top: 4px; font-size: 17px; background: #f07f1e; color: #000; }
 #card .two { margin-top: 8px; }
+#sheet .undo { display: grid; grid-template-columns: 1fr 120px; gap: 8px; align-items: center; margin-top: 8px; }
+#sheet .undo .saved { margin: 0; text-align: left; }
+#sheet .undo button { min-height: 44px; font-size: 16px; }
+#sheet .undo button:disabled { visibility: hidden; }
+#sheet.many .stats-of { grid-column: 1 / -1; }
 #sheet output { font-size: 64px; font-weight: 700; line-height: 1; }
 .two { grid-template-columns: 1fr 1fr !important; margin-top: 12px; }
 dialog .two button { font-size: 16px; }
-dialog .two .plain { background: none; border: 2px solid #0f3d2e; color: #0f3d2e; }
+dialog .two .plain, #sheet .undo button { background: none; border: 2px solid #0f3d2e; color: #0f3d2e; }
 /* always in sight, whatever the size of the card; one row when the phone is on its side */
 #card .acts { display: block; position: sticky; bottom: -16px; margin: 4px 0 -16px; padding: 4px 0 12px; background: #fdf9ea; }
 @media (max-height: 500px) {
@@ -81,8 +86,11 @@ dialog button[aria-current] { background: #f07f1e; color: #000; }
 #menu-dialog .course [data-hole] circle { stroke: #fdf9ea; }
 #menu-dialog .course .now circle { stroke: #0f3d2e; }
 #menu-dialog div { margin-top: 8px; }
+#menu-dialog .saved { grid-column: 1 / -1; }
 dialog .wide { grid-column: span 3; font-size: 16px; }
 @media (max-height: 500px) { /* the phone on its side: players two by two, buttons beside the map */
+  #sheet { max-height: 100dvh; overflow: auto; }
+  #sheet > .two { position: sticky; bottom: -8px; background: #fdf9ea; box-shadow: 0 0 0 8px #fdf9ea; }
   #sheet.many { width: min(780px, 100vw); }
   #sheet.many #steps { grid-template-columns: 1fr 180px 1fr 180px; column-gap: 16px; }
   #menu-dialog[open] { display: flex; gap: 8px; width: max-content; max-width: 98vw; }
@@ -106,10 +114,11 @@ dialog .wide { grid-column: span 3; font-size: 16px; }
 <button id="close" aria-label="Sair da tela cheia">✕</button>
 <p id="hint" role="status" hidden>Toque na página para ver o score e os botões</p>
 <dialog id="menu-dialog" aria-label="Ir para"><figure></figure><div></div></dialog>
-<dialog id="card" aria-label="Cartão"><h2>Cartão</h2><div class="halves"></div><div id="totals"></div><div class="acts"><button id="to-send">Enviar o cartão</button><div class="two"><button class="plain" id="to-players">Jogadores</button><button class="plain" id="to-fed">Federação</button></div><div class="two"><button class="plain" id="wipe">Apagar cartão</button><button data-close>Fechar</button></div></div></dialog>
-<dialog id="sheet" aria-label="Score do buraco"><h2></h2><div id="steps"></div><button id="to-marker">Marcar também o score de outro jogador</button><div class="two"><button class="plain" id="to-card">Ver cartão</button><button data-close>Fechar</button></div></dialog>
+<dialog id="card" aria-label="Cartão"><h2>Cartão</h2><div class="halves"></div><p id="unsaved" class="saved error" role="alert" hidden>Não estou conseguindo salvar neste celular. O cartão vale só enquanto o livro estiver aberto: anote em outro lugar.</p><div id="totals"></div><div id="switch"></div><div class="acts"><button id="to-send">Enviar o cartão</button><div class="two"><button class="plain" id="to-players">Jogadores</button><button class="plain" id="to-fed">Federação</button></div><div class="two"><button class="plain" id="wipe">Apagar cartão</button><button data-close>Fechar</button></div></div></dialog>
+<dialog id="sheet" aria-label="Score do buraco"><h2></h2><div id="steps"></div><div class="undo"><p class="saved" role="status"></p><button class="plain" data-undo disabled>Desfazer</button></div><button id="to-marker">Marcar também o score de outro jogador</button><div class="two"><button class="plain" id="to-card">Ver cartão</button><button data-close>Fechar</button></div></dialog>
 <script>
 {{CARTAO}}
+{{EDIT}}
 {{CAMPO}}
 addCardStyle();
 const $ = (s) => document.querySelector(s), book = $('main'), spreads = [...book.children], menu = $('#menu-dialog'), grid = menu.lastElementChild;
@@ -121,8 +130,13 @@ let at = clamp(Number(location.hash.slice(1) || kept()) || 0);
 const PAR = {{PAR}}, SI = {{SI}};
 const stored = (key, empty) => { try { return JSON.parse(localStorage.getItem(key)) ?? empty; } catch { return empty; } };
 const eighteen = (list) => Array.from({ length: 18 }, (_, i) => (Number.isInteger(list?.[i]) && list[i] > 0 && list[i] < 20 ? list[i] : 0));
-const KEPT = ['card', 'card-other', 'card-third', 'card-fourth'], lists = KEPT.map((key) => eighteen(stored(key))), [strokes] = lists; // mine first, then in the order of OTHERS
-let people = { ...lastPeople(), ...stored('card-people', {}) }, day = stored('card-day', ''), editing = 0;
+const CARD = 'card-now', OLD = ['card', 'card-other', 'card-third', 'card-fourth']; // until 13/12/2026 each list had its own key
+const load = () => {
+  const kept = stored(CARD, null) ?? { lists: OLD.map((key) => stored(key)), people: stored('card-people', {}), day: stored('card-day', '') };
+  return { lists: OLD.map((_, k) => eighteen(kept.lists?.[k])), people: { ...lastPeople(), ...kept.people }, day: kept.day || '', stats: readStats(kept.stats) }; // lists: mine first, then in the order of OTHERS
+};
+let card = load(), unsaved = false, editing = 0;
+const feedback = scoreFeedback();
 const today = () => new Date().toLocaleDateString('pt-BR');
 const hole = () => (at >= 2 && at <= 19 ? at - 2 : -1); // spreads: cover, how to read, 18 holes, back
 const add = (list, from, to) => list.slice(from, to).reduce((a, b) => a + b, 0);
@@ -131,25 +145,43 @@ const versus = (list) => { // only the holes already played
   return d > 0 ? `+${d}` : d < 0 ? `−${-d}` : 'par';
 };
 const paint = () => {
-  const h = hole(), n = h < 0 ? 0 : strokes[h], others = othersOf(people, lists.slice(1)).map((o) => ({ ...o, k: o.k + 1 })), both = others.length > 0;
+  const { lists, people, stats } = card, [strokes] = lists, h = hole(), n = h < 0 ? 0 : strokes[h], others = othersOf(people, lists.slice(1)).map((o) => ({ ...o, k: o.k + 1 })), both = others.length > 0;
   $('#score').textContent = h < 0 ? 'Cartão' : n || 'Score';
   $('#score').classList.toggle('done', n > 0);
   $('#score').setAttribute('aria-label', h < 0 ? 'Abrir o cartão' : n ? `Score do buraco ${h + 1}: ${n}` : `Marcar o score do buraco ${h + 1}`);
   const players = [{ k: 0, name: both ? people.me || 'Você' : '', scores: strokes }, ...others];
   $('#sheet h2').textContent = `Buraco ${editing + 1} · par ${PAR[editing]}`;
   $('#sheet').className = both ? (players.length > 2 ? 'many' : 'both') : '';
-  const { who, step } = document.activeElement?.dataset ?? {};
-  $('#steps').innerHTML = players.map((p) => `${both ? `<p class="who">${esc(p.name)}</p>` : ''}<div class="step"><button data-step="-1" data-who="${p.k}" aria-label="${esc(p.name)} uma a menos">−</button><output aria-live="polite">${p.scores[editing] || '–'}</output><button data-step="1" data-who="${p.k}" aria-label="${esc(p.name)} uma a mais">+</button></div>`).join('');
-  if (step) $(`#steps [data-who="${who}"][data-step="${step}"]`)?.focus(); // the redraw dropped the focus
+  const on = Object.entries(document.activeElement?.dataset ?? {});
+  $('#steps').innerHTML = players.map((p) => `${both ? `<p class="who">${esc(p.name)}</p>` : ''}<div class="step"><button data-step="-1" data-who="${p.k}" aria-label="${esc(p.name)} uma a menos">−</button><output aria-live="polite">${p.scores[editing] || '–'}</output><button data-step="1" data-who="${p.k}" aria-label="${esc(p.name)} uma a mais">+</button></div>`).join('') + statRows(stats, editing);
+  if (on.length) $(on.map(([key, value]) => `[data-${key}="${value}"]`).join(''))?.focus(); // the redraw dropped the focus
   const cells = (f) => players.map(f).join(''), first = (p) => (p.k ? esc(firstName(p.name)) : 'Você');
-  $('#card .halves').innerHTML = paperCard([numberRow('Par', PAR), numberRow('Índice', SI, false), ...players.map((p) => scoreRow(both ? (p.k ? firstName(p.name) : 'Você') : 'Score', p.scores, PAR))],
+  $('#card .halves').innerHTML = paperCard([numberRow('Par', PAR), numberRow('Índice', SI, false), ...statLists(stats).map(([label, list]) => numberRow(label, list)), ...players.map((p) => scoreRow(both ? (p.k ? firstName(p.name) : 'Você') : 'Score', p.scores, PAR))],
     (i) => `<button data-hole="${i}" aria-label="Buraco ${i + 1}, par ${PAR[i]}${cells((p) => `, ${both ? first(p) : 'score'} ${p.scores[i] || 'sem score'}`)}">${i + 1}</button>`);
+  $('#unsaved').hidden = !unsaved;
   $('#totals').innerHTML = cells((p) => { const played = p.scores.filter(Boolean).length; return `<p class="total"><span>${both ? `${first(p)}: ` : ''}${played === 18 ? 'Total' : `${played} de 18 buracos`}</span><span><b>${add(p.scores, 0, 18) || '–'}</b> ${played ? `(${versus(p.scores)})` : ''}</span></p>`; });
 };
 const openCard = () => { $('#wipe').textContent = 'Apagar cartão'; paint(); $('#card').showModal(); };
 const openSheet = (h) => { editing = h; paint(); $('#sheet').showModal(); };
-const keep = () => { try { for (const [key, value] of [...KEPT.map((key, k) => [key, lists[k]]), ['card-people', people], ['card-day', day]]) localStorage.setItem(key, JSON.stringify(value)); } catch { /* no storage: only while open */ } paint(); };
-const over = (sheet) => sheet({ club: {{CLUB}}, date: day || today(), tee: '{{TEE}}', par: PAR, si: SI, mine: strokes, theirs: lists.slice(1), people, save: (names) => { people = names; keep(); }, done: paint });
+/** Changes the card as it is on the phone now (another tab may have written), all of it or nothing. Without storage it goes on in memory, and says so. */
+const change = (edit) => {
+  if (!unsaved) card = load();
+  const edited = edit(card);
+  try { localStorage.setItem(CARD, JSON.stringify(card)); unsaved = false; } catch { unsaved = true; }
+  paint();
+  return edited;
+};
+const setCell = (what, read, write, to, expected) => {
+  const edited = change((c) => editCell(c, read, write, to, expected)), undoing = expected !== undefined;
+  if (unsaved) feedback.failed('Não consegui salvar. Anote em outro lugar.');
+  else if (edited) feedback.saved(`${what}: ${undoing ? 'desfeito' : 'salvo neste celular'}`, undoing ? undefined : () => setCell(what, read, write, () => edited.previous, edited.value));
+  else if (undoing) feedback.saved(`${what}: já tinha mudado, não desfiz`);
+};
+addEventListener('storage', () => { if (!unsaved) { card = load(); paint(); } });
+const over = (sheet) => sheet({ club: {{CLUB}}, date: card.day || today(), tee: '{{TEE}}', par: PAR, si: SI, mine: card.lists[0], theirs: card.lists.slice(1), people: card.people, done: paint,
+  save: (names, move) => change((c) => { c.people = names; if (move) c.lists = [c.lists[0], ...move(c.lists.slice(1)).map(eighteen)]; }) });
+feedback.connect($('#sheet'));
+$('#switch').innerHTML = statSwitch(); wireStatSwitch($('#switch'), () => paint());
 $('#score').addEventListener('click', () => (hole() < 0 ? openCard() : openSheet(hole())));
 $('#to-card').addEventListener('click', () => { $('#sheet').close(); openCard(); });
 $('#to-send').addEventListener('click', () => over(openSend));
@@ -158,15 +190,15 @@ $('#to-fed').addEventListener('click', () => over(openFederation));
 $('#to-marker').addEventListener('click', () => { over(openPlayers); $('#fed [name=marks]').focus(); });
 $('#card .halves').addEventListener('click', (e) => { const b = e.target.closest('[data-hole]'); if (b) openSheet(Number(b.dataset.hole)); });
 $('#steps').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-step]'); if (!b) return;
-  const list = lists[b.dataset.who], now = list[editing];
-  list[editing] = now ? Math.min(19, now + Number(b.dataset.step)) : PAR[editing]; // the first tap writes the par; below 1 clears
-  day ||= today();
-  keep();
+  const b = e.target.closest('button'), h = editing, what = `Buraco ${h + 1}`; if (!b) return;
+  const { who, step, stat, by } = b.dataset;
+  if (stat) setCell(what, (c) => c.stats?.[stat][h] ?? null, (c, value) => { (c.stats ??= newStats())[stat][h] = value; }, (old) => stepStat(old, Number(by)));
+  else setCell(what, (c) => c.lists[who][h], (c, value) => { c.lists[who][h] = value; c.day ||= today(); }, (old) => (old ? Math.min(19, old + Number(step)) : PAR[h])); // the first tap writes the par; below 1 clears
 });
 $('#wipe').addEventListener('click', (e) => {
   if (e.target.textContent !== 'Apagar mesmo?') { e.target.textContent = 'Apagar mesmo?'; return; }
-  lists.forEach((list) => list.fill(0)); day = ''; e.target.textContent = 'Apagar cartão'; keep();
+  e.target.textContent = 'Apagar cartão'; change((c) => { c.lists.forEach((list) => list.fill(0)); c.day = ''; c.stats = undefined; });
+  feedback.saved('');
 });
 
 const wide = () => matchMedia('(min-aspect-ratio: 1/1)').matches;
@@ -229,7 +261,7 @@ $('img[alt="Mapa do campo"]').addEventListener('click', (e) => {
   if (hole) { e.stopPropagation(); go(hole + 1); }
 });
 $('#where').addEventListener('click', () => {
-  [...grid.children].forEach((b, i) => b.toggleAttribute('aria-current', i === at));
+  [...grid.children].forEach((b, i) => b.toggleAttribute('aria-current', i === at && i < 2));
   course.mark(hole() + 1);
   menu.showModal();
 });
@@ -237,6 +269,7 @@ document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (
 const extra = (label, action) => { const b = document.createElement('button'); b.className = 'wide'; b.textContent = label; b.addEventListener('click', () => { menu.close(); action(); }); grid.append(b); };
 extra('Cartão', () => openCard());
 extra('Tela cheia', () => clean(true));
+if (navigator.serviceWorker) { const line = document.createElement('p'); line.className = 'saved wide'; line.setAttribute('role', 'status'); grid.append(line); $('#where').addEventListener('click', () => void offline(line, ['/'])); }
 
 // A tap on the page hides everything, the browser's own bars too where it lets us (not on the iPhone: there, only from the icon).
 const inBrowser = matchMedia('(display-mode: browser)').matches;

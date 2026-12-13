@@ -79,7 +79,7 @@ export function showMap(app: HTMLElement, n: number, round?: Round): void {
   const h = maps.holes[n - 1] as unknown as HoleMap, hole = course.holes[n - 1], tee = round?.tee ?? BASE, i = n - 1;
   const link = (k: number) => (round ? `#/r/${round.id}/${k}/mapa` : `#/mapa/${k}`), prev = n === 1 ? 18 : n - 1, next = n === 18 ? 1 : n + 1;
   const fromTee = `tee ${TEES[tee].toLowerCase()}`, mid = middle(h);
-  let me: P = h.tees[tee], onHole = false, target: P | undefined, view = [0, 0, width, height];
+  let me: P = h.tees[tee], onHole = false, lost = false, heard = 0, target: P | undefined, view = [0, 0, width, height];
 
   app.innerHTML = `
     <section class="map">
@@ -96,7 +96,7 @@ export function showMap(app: HTMLElement, n: number, round?: Round): void {
         <a href="${link(next)}" aria-label="Buraco ${next}">›</a>
       </nav>
       ${round ? `<dialog class="sheet" aria-label="Score do buraco ${n}"><h2>Buraco ${n} · par ${hole.par}</h2><div class="steppers"></div>
-        <p id="save-error" class="error" role="alert"></p>
+        <p class="saved" role="status"></p>
         <div class="pair"><button class="close">Voltar ao mapa</button><a class="button primary" href="${link(next)}">Buraco ${next} ›</a></div></dialog>` : ''}
       <dialog class="sheet note" aria-label="Memória do buraco ${n}"><h2>Buraco ${n}</h2><p class="stats"></p>
         <label>Sua anotação<textarea maxlength="200" rows="4" placeholder="Ex.: sair pela esquerda; atrás do green é fora"></textarea></label>
@@ -110,7 +110,7 @@ export function showMap(app: HTMLElement, n: number, round?: Round): void {
   const draw = () => {
     if (!svg.clientHeight) return;
     const aspect = svg.clientWidth / svg.clientHeight, g = greenYards(h, me);
-    const near = onHole && g.mid < 220; // close to the green the whole hole is useless: frame the player and the green
+    const near = (onHole || lost) && g.mid < 220; // close to the green the whole hole is useless: frame the player and the green
     const xs = (near ? [me, mid] : [me, ...h.line, ...h.green]).map((p) => p[0]), left = Math.min(...xs), right = Math.max(...xs);
     const tall = near ? Math.max(Math.abs(me[1] - mid[1]) * 1.5, 70 / h.yd) : height;
     const vw = Math.max(Math.min(tall, height) * aspect, right - left + 8 + (near ? 40 / h.yd : 0)), vh = vw / aspect;
@@ -124,24 +124,31 @@ export function showMap(app: HTMLElement, n: number, round?: Round): void {
       return `<rect x="${x - 29 * px}" y="${y - 17 * px}" width="${58 * px}" height="${34 * px}" rx="${17 * px}" class="pill ${cls}"/>${text(x, y, Math.round(yards(h, a, b)), 23 * px, cls)}`;
     };
     panel.classList.toggle('left', mid[0] > view[0] + vw * 0.55); // never over the green
-    numbers.innerHTML = ([['Fundo', g.back, ''], ['Meio', g.mid, 'mid'], ['Frente', g.front, '']] as const).map(([k, v, c]) => `<div class="${c}"><dt>${k}</dt><dd>${v ? Math.round(v) : '—'}</dd></div>`).join('');
+    numbers.innerHTML = ([['Fundo', g.back, ''], ['Meio', g.mid, 'mid'], ['Frente', g.front, '']] as const).map(([k, v, c]) => `<div class="${c}"><dt>${k}</dt><dd>${v && !lost ? Math.round(v) : '—'}</dd></div>`).join('');
     clear.hidden = !target;
     const box = panel.getBoundingClientRect(), page = svg.getBoundingClientRect();
     const taken = { left: view[0] + (box.left - page.left) * px, right: view[0] + (box.right - page.left) * px, bottom: view[1] + (box.bottom - page.top) * px };
     layer.innerHTML = `<path d="${d}" class="halo" stroke-width="${5 * px}"/><path d="${d}" class="play" stroke-width="${2.5 * px}"/>
       <path d="M${mid}v${-30 * px}l${18 * px} ${6 * px} ${-18 * px} ${6 * px}" class="flag" stroke-width="${1.5 * px}"/>
       ${target ? `<circle cx="${target[0]}" cy="${target[1]}" r="${25 * px}" class="target-edge" stroke-width="${7 * px}"/><circle cx="${target[0]}" cy="${target[1]}" r="${25 * px}" class="target" stroke-width="${4 * px}"/><circle cx="${target[0]}" cy="${target[1]}" r="${2.5 * px}"/>
-        ${pill(me, target, 'you')}${pill(target, mid, 'left')}` : tags(h, me, px, view, taken)}
+        ${lost ? '' : pill(me, target, 'you')}${pill(target, mid, 'left')}` : lost ? '' : tags(h, me, px, view, taken)}
       <circle cx="${me[0]}" cy="${me[1]}" r="${9 * px}" class="me${onHole ? ' live' : ''}" stroke-width="${3 * px}"/>`;
   };
 
   const say = (message: string, cls = '') => { gps.innerHTML = message; gps.className = `gps ${cls}`; draw(); }; // `message` is always ours
+  /** No position to trust. Whoever was already out on the hole gets no numbers, rather than old ones or the tee's. */
+  const without = (why: string) => {
+    lost ||= onHole; onHole = false;
+    say(lost ? `${why}<br>sem distância` : `${why}<br>${fromTee}`, 'bad');
+  };
   const place = (p: P, accuracy: number) => {
     const here = p[0] > -8 && p[0] < width + 8 && p[1] > -8 && p[1] < height + 8;
-    onHole = here && accuracy <= 50;
+    heard = Date.now();
+    if (here && accuracy > 50) return without('GPS fraco');
+    onHole = here; lost = false;
     me = onHole ? p : h.tees[tee];
     if (onHole) say(`GPS ±${Math.round(accuracy)} m`, accuracy > 15 ? 'bad' : 'live');
-    else say(here ? `GPS fraco<br>${fromTee}` : `do ${fromTee}`, here ? 'bad' : '');
+    else say(`do ${fromTee}`);
   };
 
   // tap puts the target, drag moves it, tap on it takes it away
@@ -223,16 +230,22 @@ export function showMap(app: HTMLElement, n: number, round?: Round): void {
     watch = navigator.geolocation.watchPosition(
       ({ coords }) => place(toMap(h, coords.latitude, coords.longitude), coords.accuracy),
       (error) => {
-        if (error.code === error.PERMISSION_DENIED) say(`GPS bloqueado<br>${fromTee}`, 'bad');
-        else if (onHole) say('GPS parado', 'bad'); // keeps the last position, but says it is old
-        else say(`sem sinal<br>${fromTee}`, 'bad');
+        if (error.code === error.PERMISSION_DENIED) without('GPS bloqueado');
+        else if (!onHole) without('sem sinal'); // with a position, its age decides, below
       },
       { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 },
     );
   };
   wake = () => {
-    if (onHole) say('atualizando<br>GPS', 'bad wait'); // the old numbers fade until the new position comes
+    if (onHole) without('buscando GPS');
     listen();
   };
   listen();
+  // Standing still, some phones stop reporting: ask again, and give the position up only if nothing comes.
+  const ageing = setInterval(() => {
+    if (!svg.isConnected) return clearInterval(ageing);
+    const age = Date.now() - heard;
+    if (!onHole || watch === undefined || age < 20_000) return;
+    if (age > 40_000) without('sem sinal'); else listen();
+  }, 5000);
 }

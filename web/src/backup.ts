@@ -1,5 +1,6 @@
 import club from '@course/club.json';
 import type { People, Player } from '../../shared/cartao.js';
+import { readStats } from '../../shared/score-edit.js';
 import type { Notes } from './memory';
 import { TEES, type Round } from './round';
 import type { Gross } from './whs';
@@ -23,7 +24,8 @@ function round(x: unknown): Round | undefined {
   const holes = list(x.holes).flatMap((h) => (object(h) && between(h.par, 3, 6) && between(h.si, 1, 18) && between(h.yards, 1, 999) ? [{ par: h.par, si: h.si, yards: h.yards }] : []));
   if (holes.length !== 18 || !eighteen(x.scores)) return;
   const p = x.people, people: People | undefined = object(p) ? { me: text(p.me), meId: text(p.meId), marks: text(p.marks), marker: text(p.marker), markerId: text(p.markerId), third: text(p.third), fourth: text(p.fourth), email: text(p.email) } : undefined;
-  return { id: x.id, date: x.date, tee: x.tee as Round['tee'], hi: x.hi, allowance: x.allowance, rating: x.rating, slope: x.slope, par: x.par, holes, scores: x.scores, ...(eighteen(x.other) && { other: x.other }), ...(Array.isArray(x.more) && x.more.length === 2 && x.more.every(eighteen) && { more: x.more }), ...(people && { people }), updatedAt: text(x.updatedAt) };
+  const stats = readStats(x.stats);
+  return { id: x.id, date: x.date, tee: x.tee as Round['tee'], hi: x.hi, allowance: x.allowance, rating: x.rating, slope: x.slope, par: x.par, holes, scores: x.scores, ...(eighteen(x.other) && { other: x.other }), ...(Array.isArray(x.more) && x.more.length === 2 && x.more.every(eighteen) && { more: x.more }), ...(people && { people }), ...(stats && { stats }), updatedAt: text(x.updatedAt) };
 }
 
 /** The file may come from anywhere: only known fields with sane values get in. null when it is not a backup of this app. */

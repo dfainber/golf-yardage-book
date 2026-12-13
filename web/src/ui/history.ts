@@ -1,9 +1,13 @@
 import club from '@course/club.json';
-import { addCardStyle, addPlayers, esc, firstName, knownPlayers, lastPeople, numberRow, openFederation, openPlayers, openSend, othersOf, paperCard, peopleFields, rememberPeople, scoreRow, sendFile, wirePeople, type People, type Sheet } from '../../../shared/cartao.js';
+import { addCardStyle, addPlayers, esc, firstName, knownPlayers, lastPeople, numberRow, openFederation, openPlayers, openSend, othersOf, paperCard, peopleFields, rememberPeople, scoreRow, sendFile, sum, wirePeople, type People, type Sheet } from '../../../shared/cartao.js';
+import { statLists, statSwitch, wireStatSwitch } from '../../../shared/score-edit.js';
+import { offline } from '../../../shared/campo.js';
 import { makeBackup, missing, readBackup } from '../backup';
-import { allRounds, deleteRound, restoreRounds, saveRound } from '../db';
+import { allRounds, deleteRound, patchRound, restoreRounds, saveRound } from '../db';
 import { allNotes, saveNotes } from '../memory';
+import maps from '@course/map.json';
 import { BASE, decimal, handicapText, newRound, parseHi, TEES, theirScores, toCsv, totals, type Round, type Tee } from '../round';
+import type { Gross } from '../whs';
 
 declare const __VERSION__: string; // when it was built, to tell an old copy on the phone
 export const today = (): string => new Date().toLocaleDateString('sv-SE'); // local YYYY-MM-DD
@@ -16,6 +20,9 @@ async function removeRound(round: Round): Promise<boolean> {
   await deleteRound(round.id);
   return true;
 }
+
+/** Everything the app opens without the network. */
+const FILES = () => ['/index.html', ...maps.holes.map((_, i) => `/mapa/${String(i + 1).padStart(2, '0')}.webp`), ...[...document.querySelectorAll<HTMLScriptElement>('script[type=module][src]')].map((s) => s.src), ...[...document.querySelectorAll<HTMLLinkElement>('link[rel=stylesheet]')].map((l) => l.href)];
 
 const BACKUP = 'backup'; // when the last copy was made
 
@@ -39,6 +46,7 @@ export async function showHistory(app: HTMLElement, message = ''): Promise<void>
     <h1>${esc(club.short)} GPS</h1>
     ${install ? '<button id="to-install">Instalar no celular</button>' : ''}
     <a class="button primary" href="#/nova">Nova rodada</a>
+    <p class="hint" id="offline" role="status"></p>
     <a class="button maps" href="#/campo">Mapa do campo</a>
     ${rounds.length ? '' : '<p>Nenhuma rodada ainda.</p>'}
     <ul class="rounds">${rounds
@@ -58,6 +66,7 @@ export async function showHistory(app: HTMLElement, message = ''): Promise<void>
       <p id="backup-message" role="status">${message}</p></section>
     <p class="version">Versão de ${__VERSION__}</p>`;
 
+  offline(app.querySelector('#offline')!, FILES());
   app.querySelector('#to-install')?.addEventListener('click', () => install?.());
 
   app.querySelectorAll<HTMLElement>('.trash').forEach((button) => button.addEventListener('click', async () => {
@@ -108,14 +117,22 @@ export async function showNewRound(app: HTMLElement): Promise<void> {
         <input name="hi" required autocomplete="off" inputmode="text" placeholder="10,4" aria-describedby="hi-help"
           value="${last ? handicapText(last.hi, decimal(last.hi)) : ''}"></label>
       <p id="hi-help" role="alert">Para handicap plus, use +1,2.</p>
+      ${statSwitch()}
+      <p class="hint" id="offline" role="status"></p>
       <button class="primary">Começar</button>
     </form>`;
 
-  wirePeople(app, people, (names, picked) => {
+  offline(app.querySelector('#offline')!, FILES());
+  wireStatSwitch(app);
+  const hi = app.querySelector<HTMLInputElement>('[name=hi]')!;
+  let typed = false;
+  hi.addEventListener('input', () => { typed = true; });
+  wirePeople(app, people, (names) => {
+    const before = people.me;
     people = names;
-    if (picked !== 'me') return;
-    const theirs = rounds.find((r) => r.people?.me === names.me); // another player on this phone: not the last one's handicap
-    app.querySelector<HTMLInputElement>('[name=hi]')!.value = theirs ? handicapText(theirs.hi, decimal(theirs.hi)) : '';
+    if (names.me === before || typed) return;
+    const theirs = rounds.find((r) => r.people?.me?.trim().toLowerCase() === names.me.toLowerCase()); // another player on this phone: not the last one's handicap
+    if (theirs || last?.people?.me) hi.value = theirs ? handicapText(theirs.hi, decimal(theirs.hi)) : '';
   });
 
   app.querySelector('form')!.addEventListener('submit', async (event) => {
@@ -151,7 +168,13 @@ export function openOver(sheet: Sheet, round: Round, done: () => void): void {
     mine: round.scores,
     theirs: theirScores(round),
     people: round.people ?? lastPeople(),
-    save: (people) => { round.people = people; saving = saveRound(round); },
+    save: (people, move) => {
+      saving = patchRound(round.id, (latest) => {
+        latest.people = people;
+        if (move) [latest.other, ...latest.more] = move(theirScores(latest)) as [Gross[], ...Gross[][]];
+        return true;
+      }).then(({ data }) => { Object.assign(round, data); });
+    },
     done: () => void saving.then(() => { if (location.hash === here) done(); }, () => alert('Não consegui salvar os nomes. Tente de novo.')),
   });
 }
@@ -181,12 +204,16 @@ export function showCard(app: HTMLElement, round: Round): void {
       numberRow('Par', par), numberRow('Índice', round.holes.map((h) => h.si), false), numberRow('Recebe', t.strokes.map((n) => n || null)),
       scoreRow(round.people?.me ? firstName(round.people.me) : 'Você', round.scores, par),
       numberRow('Pontos', round.scores.map((s, i) => (s === null ? null : t.points[i]))),
+      ...statLists(round.stats).map(([label, list]) => numberRow(label, list)),
       ...others.map((o) => scoreRow(firstName(o.name), o.scores, par)),
     ], (i) => `<a href="#/r/${round.id}/${i + 1}" aria-label="Editar buraco ${i + 1}">${i + 1}</a>`)}
     <p class="hint">Toque num buraco para corrigir. Com o celular deitado, os 18 aparecem lado a lado.</p>
-    ${others.map((o) => `<p>${esc(o.name)}: <b>${o.scores.reduce<number>((a, s) => a + (typeof s === 'number' ? s : 0), 0) || '—'}</b> golpes</p>`).join('')}
+    ${others.map((o) => `<p>${esc(o.name)}: <b>${sum(o.scores) || '—'}</b> golpes</p>`).join('')}
     ${round.scores.includes('X') ? '<p>X = bola levantada: 0 ponto, e conta como net double bogey no ajustado.</p>' : ''}
+    ${t.differential === null ? '' : '<p class="hint">Diferencial sem o ajuste do dia (PCC), que só a Federação calcula.</p>'}
+    ${statSwitch()}
     <button id="delete" class="danger">Apagar rodada</button>`;
+  wireStatSwitch(app, () => showCard(app, round));
 
   app.querySelector('.paper')!.addEventListener('click', (event) => {
     const cell = (event.target as HTMLElement).closest<HTMLElement>('[data-hole]');

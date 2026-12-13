@@ -1,6 +1,6 @@
 """Hole maps for the phone: python app.py -> courses/<course>/map.json and web/public/mapa/NN.webp."""
 import io, json
-from campo import COURSE, HERE, PH, PW, TEES, YPX, Hole, ll
+from campo import BOOKS, CLUB, COURSE, HERE, PH, PW, TEES, YPX, Hole, ll
 from pagina import page_hole
 from PIL import Image, ImageEnhance
 
@@ -17,8 +17,8 @@ def geometry(H):
     m = [(ux * d - vx * b) / det, (vx * a - ux * c) / det, x0, (uy * d - vy * b) / det, (vy * a - uy * c) / det, y0]
     for q in (H.mid, (H.u0, H.v0), (H.u1, H.v1)):                # the flat approximation must hold over the whole drawing
         la, lo = geo(q); x, y = P(q); assert abs(m[0] * la + m[1] * lo + m[2] - x) < .1 and abs(m[3] * la + m[4] * lo + m[5] - y) < .1, H.n
-    src = {}                                                     # what is in play from any of the men's tees
-    for t in ("azul", "branco", "amarelo"): src.update({z["src"]: z["kind"] for z in H.hazards(t)})
+    src = {}                                                     # what is in play from any tee that has a book
+    for t in BOOKS: src.update({z["src"]: z["kind"] for z in H.hazards(t)})
     ponds = H.water + H.creeks; from campo import SAND; box = H.frame; hz = []
     for (kind, i), _ in sorted(src.items()):
         s = (H.turn(SAND[i]) if kind == "sand" else ponds[i]).simplify(.8).intersection(box)
@@ -39,6 +39,7 @@ def main():
             pg.set_content(f'<style>body{{margin:0}}svg{{display:block;width:100vw}}</style><svg viewBox="0 {TOP} {PW} {h}"><defs>{defs}</defs>{body}</svg>')
             im = Image.open(io.BytesIO(pg.screenshot())).convert("RGB"); im = ImageEnhance.Contrast(ImageEnhance.Color(im).enhance(1.15)).enhance(1.08); im.save(OUT / f"{n:02}.webp", quality=74, method=6); print(n, im.size, (OUT / f"{n:02}.webp").stat().st_size // 1024, "kB", len(holes[-1]["hazards"]), flush=True)
         br.close()
+    (OUT / "course.txt").write_text(CLUB["id"], "utf-8")   # web/vite.config.ts stops if these pictures are of another course
     (COURSE / "map.json").write_text(json.dumps(dict(width=PW, height=round(h, 2), holes=holes), separators=(",", ":")), "utf-8")
 
 

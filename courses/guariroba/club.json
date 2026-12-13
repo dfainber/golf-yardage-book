@@ -6,21 +6,56 @@
   "GUARIROBA",
   "Golf Club"
  ],
+ "colors": {
+  "dark": "#0f3d2e",
+  "accent": "#f07f1e",
+  "small": "#c9560a",
+  "paper": "#fdf9ea",
+  "names": [
+   "Verde",
+   "Laranja"
+  ],
+  "cover_lines": "#2f6a52",
+  "cover_faint": "#a9c2b2"
+ },
+ "tees": {
+  "azul": {
+   "key": "blue",
+   "color": "#2c69b0"
+  },
+  "branco": {
+   "key": "white",
+   "color": "#ffffff"
+  },
+  "amarelo": {
+   "key": "yellow",
+   "color": "#f2cc2f"
+  },
+  "vermelho": {
+   "key": "red",
+   "color": "#c62f35"
+  }
+ },
+ "books": [
+  "branco",
+  "azul",
+  "amarelo"
+ ],
  "credits": [
   "Material pessoal, não oficial do clube. Distâncias em jardas, não conferidas no campo.",
   "Relevo: IGC-SP, voo de 2023. Traçado sobre imagem Esri, Vantor (abr/2023). Cartão de 2020."
  ],
+ "sources": "Relevo IGC-SP 2023 (1 m). Foto Esri, Vantor 2023.",
  "totals": {
   "vermelho": 5315
  },
- "yards_per_pixel": 0.6008,
- "utm_meridian": -45,
  "map_box": [
   215,
   150,
   2330,
   2640
  ],
+ "menu_bottom": 2600,
  "cover_origin": [
   950,
   250

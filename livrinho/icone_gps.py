@@ -1,11 +1,11 @@
-"""Icons of the GPS app: the book's icon with a map pin and "GPS" where the club's name was, green on orange to tell them apart. python icone_gps.py -> web/public"""
+"""Icons of the GPS app: the book's icon with a map pin and "GPS" where the club's name was, the club's dark on its accent to tell them apart. python icone_gps.py -> web/public"""
 from pathlib import Path
 import fitz
-from PIL import Image, ImageChops, ImageDraw, ImageFont
-from pagina import BOOK, FONTS
+from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFont
+from pagina import BOOK, FONTS, INK as GREEN, ORANGE
 from tela import icon
 
-ORANGE, GREEN, S = "#f07f1e", "#0f3d2e", 1024
+S = 1024
 
 
 def gps() -> Image.Image:
@@ -14,8 +14,8 @@ def gps() -> Image.Image:
     x = (S - w - 2 * r - gap) / 2 + r; y = S * .795                                   # pin and word centred together
     d.ellipse((x - r, y - r, x + r, y + r), fill=ORANGE); d.polygon([(x - r * .9, y + r * .44), (x + r * .9, y + r * .44), (x, y + r * 2.1)], fill=ORANGE); d.ellipse((x - r * .4, y - r * .4, x + r * .4, y + r * .4), fill=GREEN)
     d.text((x + r + gap, S * .815), "GPS", ORANGE, font, "lm")
-    ink = ImageChops.difference(out, Image.new("RGB", (S, S), GREEN)).getchannel("R")                     # everything drawn, whatever its colour
-    ink = ink.point(lambda v: min(255, v * 255 // 225)); flat = Image.new("RGB", (S, S), ORANGE); flat.paste(GREEN, (0, 0), ink); return flat
+    r, g, b = ImageChops.difference(out, Image.new("RGB", (S, S), GREEN)).split(); ink = ImageChops.lighter(ImageChops.lighter(r, g), b)   # everything drawn, whatever its colour
+    full = max(abs(a - b) for a, b in zip(ImageColor.getrgb(ORANGE), ImageColor.getrgb(GREEN))); ink = ink.point(lambda v: min(255, v * 255 // full)); flat = Image.new("RGB", (S, S), ORANGE); flat.paste(GREEN, (0, 0), ink); return flat
 
 
 def main():

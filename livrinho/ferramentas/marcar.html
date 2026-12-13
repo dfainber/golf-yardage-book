@@ -16,7 +16,7 @@ main{max-width:1440px;margin:auto;padding:14px 18px 60px}h2{font:500 30px Georgi
 <div id="holes"></div><h2>Suas marcações</h2><p>Ficam salvas neste navegador. Se o botão de copiar falhar, copie daqui.</p><textarea id="out" readonly></textarea></main>
 <script>
 /*DATA*/
-const C={azul:'#3f86d6',branco:'#ffffff',amarelo:'#f5d22f',vermelho:'#e23b45',pedra:'#b0a08c',drop:'#ff8a2a'},MANY=['pedra','drop'];let cur='azul',marks=KNOWN;
+const C={...TEES,pedra:'#b0a08c',drop:'#ff8a2a'},MANY=['pedra','drop'];let cur=Object.keys(TEES)[0],marks=KNOWN;
 try{marks=JSON.parse(localStorage.getItem(KEY))||KNOWN}catch(e){}
 const $=s=>document.querySelector(s),d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const yards=(h,p)=>{const L=[p,...h.line];let s=0;for(let i=1;i<L.length;i++)s+=d(L[i-1],L[i]);return Math.round(s*YPX)};

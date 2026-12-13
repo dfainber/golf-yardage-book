@@ -31,5 +31,5 @@ for n in ask or range(1, 19):
     print(n, "falta:", [c_ for c_ in TEES if c_ not in H.tees or not H.tees[c_][1]], flush=True)
 
 out = Path.home() / (f"Downloads/{CLUB['id']}-falta.html" if ask else f"Downloads/{CLUB['id']}-marcar.html")
-out.write_text((Path(__file__).parent / "marcar.html").read_text("utf-8").replace("/*DATA*/", f"const HOLES={json.dumps(holes)}, YPX={YPX}, KEY='{CLUB["id"]}-{f'falta-{time.time():.0f}' if ask else 'marcas'}', KNOWN={json.dumps(known)};"), "utf-8")
+out.write_text((Path(__file__).parent / "marcar.html").read_text("utf-8").replace("/*DATA*/", f"const TEES={json.dumps({n: t['color'] for n, t in CLUB['tees'].items()})}, HOLES={json.dumps(holes)}, YPX={YPX}, KEY='{CLUB["id"]}-{f'falta-{time.time():.0f}' if ask else 'marcas'}', KNOWN={json.dumps(known)};"), "utf-8")
 print(out, out.stat().st_size // 10 ** 6, "MB")

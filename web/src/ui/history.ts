@@ -3,7 +3,7 @@ import { addCardStyle, addPlayers, esc, firstName, knownPlayers, lastPeople, num
 import { makeBackup, missing, readBackup } from '../backup';
 import { allRounds, deleteRound, restoreRounds, saveRound } from '../db';
 import { allNotes, saveNotes } from '../memory';
-import { decimal, handicapText, newRound, parseHi, TEES, theirScores, toCsv, totals, type Round, type Tee } from '../round';
+import { BASE, decimal, handicapText, newRound, parseHi, TEES, theirScores, toCsv, totals, type Round, type Tee } from '../round';
 
 declare const __VERSION__: string; // when it was built, to tell an old copy on the phone
 export const today = (): string => new Date().toLocaleDateString('sv-SE'); // local YYYY-MM-DD
@@ -94,7 +94,7 @@ export async function showNewRound(app: HTMLElement): Promise<void> {
   const rounds = await allRounds(), [last] = rounds;
   let people: People = lastPeople();
   addCardStyle();
-  const tee: Tee = last?.tee ?? 'white';
+  const tee: Tee = last?.tee ?? BASE;
   app.innerHTML = `
     <a class="back" href="#/">‹ Rodadas</a>
     <h1>Nova rodada</h1>

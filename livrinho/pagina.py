@@ -1,7 +1,7 @@
 """Yardage book. python pagina.py 8 (some holes), python pagina.py (all 18) or python pagina.py azul [8] (from another tee) -> Downloads/<course>-livrinho*.pdf + PNGs.
 
 Size and green scale follow Clarification 4.3a/1: page up to 4.25 x 7 in, green at 1:480 or smaller.
-Everything about the course comes from ../courses/<course>; photo.png and relief.npz are fetched apart (see NOVO-CAMPO.md).
+Everything about the course comes from ../courses/<course>; photo.png and relief.npz (optional) are fetched apart (see NOVO-CAMPO.md).
 """
 import base64, io, math, random, sys
 import contourpy, numpy as np
@@ -10,11 +10,11 @@ from scipy import ndimage as nd
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 from shapely.ops import unary_union
 from pathlib import Path
-from campo import CLUB, COURSE, HERE, PH, PW, PX, TEES, Hole, smooth
+from campo import BASE, BOOKS, CLUB, COLORS, COURSE, HERE, PH, PW, PX, RELIEF, TEES, Hole, smooth
 
-# club logo: dark green, orange (darker for small numbers, to read in the sun), cream
-INK, RED, ORANGE, GREY, PAPER = "#0f3d2e", "#c9560a", "#f07f1e", "#74806f", "#fdf9ea"
-COLOR = dict(azul="#2c69b0", branco="#ffffff", amarelo="#f2cc2f", vermelho="#c62f35")
+# the club's colours: dark, accent (`small` is darker, for small numbers in the sun), paper. Grass, sand and water are the same everywhere.
+INK, RED, ORANGE, GREY, PAPER = COLORS["dark"], COLORS["small"], COLORS["accent"], "#74806f", COLORS["paper"]
+COLOR = {n: t["color"] for n, t in CLUB["tees"].items()}
 EMBLEM = (COURSE / "emblem.txt").read_text().split("\n") if (COURSE / "emblem.txt").exists() else None   # the club's mark: not in the public repository
 FONTS = HERE / "fonts"   # Inter and Spectral, from Google Fonts
 BOOK = f"{CLUB['id']}-livrinho"   # start of every file written to Downloads
@@ -221,7 +221,7 @@ def page_hole(H, ground=False):
     if rise: o.append(f'<path transform="translate({ax} 9.5) scale(1 {1 if rise < 0 else -1})" d="M0 -1.1V.9M-.8 .1L0 1L.8 .1" fill="none" stroke="{INK}" stroke-width=".35"/>' + text(ax + 1.7, 10.4, f"{abs(rise)} m", 2.6, INK, 700))
     for i, (c, key) in enumerate(TEES.items()):
         x = nx + 1.3 + i * 12.4; o.append(f'<circle cx="{x}" cy="16.3" r="1.25" fill="{COLOR[c]}" stroke="{INK}" stroke-width=".18"/>' + text(x + 2.2, 17.4, H.card["yards"][key] or "—", 3, INK, 700 if c == H.tee else 400))
-    o.append(text(7, 172.2, f"do tee {H.tee}", 2.3, INK, 700) + text(28, 172.2, "até o meio do green", 2.3, RED, 700) + text(101, 172.2, "curvas a cada 1 m", 2.1, GREY, a="end"))
+    o.append(text(7, 172.2, f"do tee {H.tee}", 2.3, INK, 700) + text(28, 172.2, "até o meio do green", 2.3, RED, 700) + (text(101, 172.2, "curvas a cada 1 m", 2.1, GREY, a="end") if RELIEF else ""))
     if not all(t[1] for t in H.tees.values()): o.append(text(101, 175.2, "tee tracejado: posição calculada pelo cartão", 1.9, GREY, a="end"))
     defs = f'''<defs><clipPath id="fw{H.n}"><path d="{svg_path(fw, P)}"/></clipPath><filter id="bl{H.n}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.2"/></filter>
     <mask id="fade{H.n}"><rect x="9" y="22" width="{PW - 18}" height="{PH - 35}" rx="8" fill="#fff" filter="url(#bl{H.n})"/></mask></defs>'''
@@ -247,7 +247,7 @@ def green_panel(H):
     for i, s in enumerate(near): o.append(f'<path d="{svg_path(s, P)}" fill="#f7e8c0" stroke="#a8843f" stroke-width=".28"/>' + stipple(s, P, 1.25, .13, i))
     o.append(f'</g><path d="{svg_path(H.green, P)}" fill="#a5cf92" stroke="#1f5a3a" stroke-width=".45"/>' + contours(H, u - R, u + R, v - R, v + R, .2, 1.8, P, H.green.buffer(-1), .16, "#2f6b43", 0, 4))
     five, inner, f = 5 * yard, H.green.buffer(-3), lambda a, b: H.alt(*back(a, b), 2)
-    for i in range(-6, 7):
+    for i in range(-6, 7) if RELIEF else ():
         for j in range(-6, 7):
             a, b = i * five, j * five
             if not inner.contains(Point(back(a, b))): continue
@@ -257,6 +257,7 @@ def green_panel(H):
     for y, t in ((top - 1.2, f"+{BK:.0f}"), (bot + 3.4, f"−{FR:.0f}")): o.append(text(rx, y, t, 3, INK, 700, "middle", halo=True))
     o.append(text(rx - 2, cy + .9, "0", 2.6, INK, 600, "end", halo=True) + f'<path d="M{lef:.2f} 90H{rig:.2f}M{lef:.2f} 88.8v2.4M{rig:.2f} 88.8v2.4" stroke="{INK}" stroke-width=".25"/><path d="M{cx:.2f} 91.2V{max(bot + 1.5, 84):.2f}" stroke="{ORANGE}" stroke-width=".4" marker-end="url(#ao{H.n})"/>'
              + text(lef - 1.2, 91, f"{(cx - lef) / yard:.0f}", 3, INK, 700, "end", halo=True) + text(rig + 1.2, 91, f"{(rig - cx) / yard:.0f}", 3, INK, 700, halo=True) + text(cx - 1.6, 87.2, "sua chegada", 2.3, INK, 500, "end", halo=True))
+    if not RELIEF: H.fall = "?", "?"; return "".join(o)
     # where the green falls, from a plane fitted to the terrain
     a, b, c, d = inner.bounds; g = np.array([(x, y) for x in np.arange(a, c, 2) for y in np.arange(b, d, 2) if inner.contains(Point(x, y))]); z = H.alt(g[:, 0], g[:, 1], 1.5)
     s = np.linalg.lstsq(np.column_stack([g, np.ones(len(g))]), z, rcond=None)[0]; gx, gy = -(s[0] * D[1] - s[1] * D[0]), -(s[0] * D[0] + s[1] * D[1])
@@ -269,36 +270,48 @@ def green_panel(H):
 def signed(e): e = round(e); return "0 m" if e == 0 else f"{'+' if e > 0 else '−'}{abs(e)} m"
 
 
-def page_green(H):
-    o = [green_panel(H)]; tot = H.total(); s = np.arange(0, tot + 1, 2.); q = [H.at(a) for a in s]; z = H.alt([p[0] for p in q], [p[1] for p in q], 2); lo = z.min(); zg, zt = H.alt(*H.mid, 2), H.alt(*H.o, 2)
+def like(d, e): return f"{d + e / .9144:.0f}"
+
+
+def heights(H, tot, s, z, lo, zg, zt, rs):
+    """Profile from the tee to the green and what the height does to the last yards."""
+    o = []
     # elevation profile along the line of play
     y0, hh, xl, xr = 124., 12., 12., 97.; X = lambda a: xl + (xr - xl) * a / tot; Y = lambda e: y0 - (e - lo) / max(8, z.max() - lo) * hh; pts = "L".join(f"{X(a):.2f} {Y(e):.2f}" for a, e in zip(s, z))
     o.append(text(7, 104.5, "O desnível", 4.6, INK, 500, font="Spectral") + text(101, 104.5, f"do tee {H.tee} ao green: {signed(zg - zt)}", 2.5, GREY, a="end"))
     o.append(f'<path d="M{xl} {y0 + 2.5}L{pts}L{xr} {y0 + 2.5}Z" fill="#dbe5c5"/><path d="M{pts}" fill="none" stroke="#1f5a3a" stroke-width=".35"/>')
-    rs = [r for r in (250, 200, 150, 100) if H.par > 3 and r < tot - 60]
     for a, t, c in [(0, "tee", INK)] + [(next(a for a in np.arange(tot, 0, -.5) if H.yd(H.at(a), H.mid) >= r), r, RED) for r in rs] + [(tot, "green", INK)]:
         e = H.alt(*H.at(a), 2); o.append(f'<path d="M{X(a):.2f} {Y(e):.2f}V{y0 + 2.5}" stroke="{c}" stroke-width=".16" stroke-dasharray=".6 .5"/><circle cx="{X(a):.2f}" cy="{Y(e):.2f}" r=".55" fill="{c}"/>' + text(X(a), y0 + 5.6, t, 2.4, c, 700, "middle"))
     # plays-like: one yard for each yard of height, the usual rule of thumb
-    y = 136.2; like = lambda d, e: f"{d + e / .9144:.0f}"
+    y = 136.2;
     if rs:
         o.append(text(7, y, "até o meio", 2.5, GREY) + text(7, y + 4.4, "altura do green", 2.5, GREY) + text(7, y + 9, "joga como*", 2.5, GREY))
         for j, r in enumerate(rs): e = zg - H.alt(*H.left(r), 2); x = 36 + j * 19; o.append(text(x, y, r, 3.3, RED, 700, "middle") + text(x, y + 4.4, signed(e), 2.6, GREY, 400, "middle") + text(x, y + 9, like(r, e), 3.3, INK, 700, "middle"))
+    return o
+
+
+def page_green(H):
+    o = [green_panel(H)]; tot = H.total(); s = np.arange(0, tot + 1, 2.); q = [H.at(a) for a in s]; z = H.alt([p[0] for p in q], [p[1] for p in q], 2); lo = z.min(); zg, zt = H.alt(*H.mid, 2), H.alt(*H.o, 2)
+    three = H.par == 3; hz = [z for z in H.haz if z["letter"]][:4]; hx = [(72 if three and RELIEF else 60) + i * 13.5 for i in range(len(hz))]; rs = [r for r in (250, 200, 150, 100) if H.par > 3 and r < tot - 60]
+    if RELIEF: o += heights(H, tot, s, z, lo, zg, zt, rs)
+    else: o.append(text(7, 104.5, "De cada tee", 4.6, INK, 500, font="Spectral"))
     # every tee: card, height of the green and the hazards in reach
-    three = H.par == 3; hz = [z for z in H.haz if z["letter"]][:4]; y = 151.4 if rs else 139.; hx = [(72 if three else 60) + i * 13.5 for i in range(len(hz))]
+    y = 115. if not RELIEF else 151.4 if rs else 139.
     o.append(f'<path d="M7 {y - 3.6}H101" stroke="#d8d4c0" stroke-width=".15"/>')
-    for t, x in [("jardas", 33), ("green", 45)] + ([("joga como*", 58)] if three else []): o.append(text(x, y, t, 2.2, GREY, a="middle"))
+    for t, x in [("jardas", 33)] + ([("green", 45)] if RELIEF else []) + ([("joga como*", 58)] if three and RELIEF else []): o.append(text(x, y, t, 2.2, GREY, a="middle"))
     for z, x in zip(hz, hx): o.append(f'<circle cx="{x}" cy="{y - .8}" r="1.5" fill="{INK}"/>' + text(x, y, z["letter"], 2.2, "#fff", 700, "middle"))
     for i, c in enumerate(TEES):
         yy = y + 4.4 + i * 4.1; o.append(f'<circle cx="8.3" cy="{yy - .95:.2f}" r="1.2" fill="{COLOR[c]}" stroke="{INK}" stroke-width=".18"/>' + text(11, yy, c, 2.6, INK, 500))
         if c not in H.tees: o.append(text(33, yy, H.card["yards"][TEES[c]] or "—", 2.9, INK, 700, "middle")); continue
         p, seen, card = H.tees[c]; L = [p] + H.line[1:]; d = card or sum(H.yd(a, b) for a, b in zip(L, L[1:])); e = zg - H.alt(*p, 2)
         seen = seen and not (three and card and abs(H.yd(p, H.mid) - card) > 15)   # card and photo disagree: do not derive numbers
-        o.append(text(33, yy, card or f"~{d:.0f}", 2.9, INK, 700, "middle") + text(45, yy, signed(e) if seen else "—", 2.6, GREY, a="middle"))
-        if three: o.append(text(58, yy, like(d, e) if seen else "—", 2.9, INK, 700, "middle"))
-        mine = {} if three and c == "vermelho" and not seen else {w["src"]: w["tee"] for w in H.hazards(c)}
+        o.append(text(33, yy, card or f"~{d:.0f}", 2.9, INK, 700, "middle") + (text(45, yy, signed(e) if seen else "—", 2.6, GREY, a="middle") if RELIEF else ""))
+        if three and RELIEF: o.append(text(58, yy, like(d, e) if seen else "—", 2.9, INK, 700, "middle"))
+        mine = {} if three and c not in BOOKS and not seen else {w["src"]: w["tee"] for w in H.hazards(c)}
         for w, x in zip(hz, hx):
             a, b = mine.get(w["src"], (0, 0)); o.append(text(x, yy, "—" if not b else f"{a:.0f}–{b:.0f}" if b - a > 8 else f"{(a + b) / 2:.0f}", 2.6, INK, 500, "middle"))
-    o.append(text(7, 172.6, "* conta de bolso: 1 jd a mais para cada jarda de subida, a menos na descida", 2, GREY) + text(7, 175.4, "Rascunho, não conferido no campo. Relevo IGC-SP 2023 (1 m). Foto Esri, Vantor 2023.", 1.9, GREY))
+    if RELIEF: o.append(text(7, 172.6, "* conta de bolso: 1 jd a mais para cada jarda de subida, a menos na descida", 2, GREY))
+    o.append(text(7, 175.4, "Rascunho, não conferido no campo. " + CLUB["sources"], 1.9, GREY))
     arrow = lambda i, c: f'<marker id="{i}{H.n}" viewBox="0 0 6 6" refX="4.5" refY="3" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 .6L5.4 3L0 5.4Z" fill="{c}"/></marker>'
     defs = f'''<defs>{arrow("ar", INK)}{arrow("ao", ORANGE)}<filter id="blg{H.n}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter>
     <mask id="fadeg{H.n}"><rect x="8" y="17" width="{PW - 16}" height="71" rx="8" fill="#fff" filter="url(#blg{H.n})"/></mask></defs>'''
@@ -306,13 +319,14 @@ def page_green(H):
     return f'<svg viewBox="0 0 {PW} {PH}">{defs}{"".join(o)}</svg>'
 
 
-def main(holes, tee="branco"):
+def main(holes, tee=BASE):
     from playwright.sync_api import sync_playwright
-    import fitz
+    import conferir, fitz
+    conferir.stop()
     faces = ("Inter", "100 900", "Inter.ttf"), ("Spectral", 400, "Spectral-Regular.ttf"), ("Spectral", 500, "Spectral-Medium.ttf"), ("Spectral", "400;font-style:italic", "Spectral-Italic.ttf")
     css = "".join(f"@font-face{{font-family:{n};font-weight:{w};src:url({(FONTS / f).as_uri()})}}" for n, w, f in faces)
     style = f"<meta charset=utf-8><style>{css}@page{{size:{PW}mm {PH}mm;margin:0}}body{{margin:0;font-feature-settings:'tnum'}}svg{{width:{PW}mm;height:{PH}mm;display:block;break-after:page}}.s{{display:flex;background:#8c8f86;padding:8mm;gap:.6mm;width:max-content}}</style>"
-    tmp = HERE / "_pagina.html"; down = Path.home() / "Downloads"; name = BOOK + ("" if tee == "branco" else f"-{tee}"); shots = down / name; shots.mkdir(exist_ok=True); pages = []
+    tmp = HERE / "_pagina.html"; down = Path.home() / "Downloads"; name = BOOK + ("" if tee == BASE else f"-{tee}"); shots = down / name; shots.mkdir(exist_ok=True); pages = []
     with sync_playwright() as p:
         br = p.chromium.launch(channel="chrome"); pg = br.new_page(device_scale_factor=3, viewport={"width": 900, "height": 740}); pg.set_default_timeout(300000)
         for h in holes:
@@ -334,4 +348,4 @@ def main(holes, tee="branco"):
     tmp.unlink(); print(out)
 
 
-if __name__ == "__main__": main([int(a) for a in sys.argv[1:] if a.isdigit()] or list(range(1, 19)), next((a for a in sys.argv[1:] if a in TEES), "branco"))
+if __name__ == "__main__": main([int(a) for a in sys.argv[1:] if a.isdigit()] or list(range(1, 19)), next((a for a in sys.argv[1:] if a in TEES), BASE))

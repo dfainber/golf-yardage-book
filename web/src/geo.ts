@@ -1,11 +1,13 @@
 /** Distances on the hole map. Points are millimetres on the drawing; `yd` is how many yards one millimetre is worth. */
+import type { Tee } from './round';
+
 export type P = [number, number];
 export interface Hazard { kind: 'sand' | 'water'; pts: P[]; island?: P[] } // the 12th green is an island
 export interface HoleMap {
   yd: number;
   origin: P; // lat, lon
   affine: [number, number, number, number, number, number]; // x = a·dlat + b·dlon + c, y = d·dlat + e·dlon + f
-  tees: Record<'blue' | 'white' | 'yellow' | 'red', P>;
+  tees: Record<Tee, P>;
   line: P[]; // bends of the line of play and the middle of the green, without the tee
   green: P[];
   hazards: Hazard[];

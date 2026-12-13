@@ -2,10 +2,10 @@
 import json
 from shapely.geometry import box
 from shapely.ops import unary_union
-from campo import CAMPO, CLUB, COURSE, CREEKS, GREENS, ROUTE, SAND, WATER, poly, smooth
+from campo import CAMPO, CLUB, COURSE, CREEKS, GREENS, MAP_BOX, ROUTE, SAND, WATER, poly, smooth
 from pagina import INK, ORANGE, PAPER, polyline, svg_path
 
-X0, Y0, X1, Y1 = CLUB["map_box"]; X0 -= 30; Y0 -= 30; X1 += 30; Y1 = min(Y1, 2600)
+X0, Y0, X1, Y1 = MAP_BOX; X0 -= 30; Y0 -= 30; X1 += 30; Y1 = CLUB.get("menu_bottom", Y1 + 30)
 K = 100 / (X1 - X0); W, H = 100, round((Y1 - Y0) * K, 2); R = 3.9          # a number is 2R wide, some 26 px on a phone
 P = lambda p: ((p[0] - X0) * K, (p[1] - Y0) * K)
 

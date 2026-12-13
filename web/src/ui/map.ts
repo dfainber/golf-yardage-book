@@ -4,7 +4,7 @@ import course from '@course/card.json';
 import { ahead, greenYards, hazardsAhead, middle, toMap, yards, type HoleMap, type P, type Reach } from '../geo';
 import { allRounds } from '../db';
 import { allNotes, holeStats, saveNote } from '../memory';
-import { decimal, TEES, type Round } from '../round';
+import { BASE, decimal, TEES, type Round } from '../round';
 import { steppers, wireScore } from './score';
 import { courseMenu, onCourse } from '../../../shared/campo.js';
 import { esc, lastPeople } from '../../../shared/cartao.js';
@@ -76,7 +76,7 @@ export function showCourse(app: HTMLElement, round?: Round, from?: number): void
 }
 
 export function showMap(app: HTMLElement, n: number, round?: Round): void {
-  const h = maps.holes[n - 1] as unknown as HoleMap, hole = course.holes[n - 1], tee = round?.tee ?? 'white', i = n - 1;
+  const h = maps.holes[n - 1] as unknown as HoleMap, hole = course.holes[n - 1], tee = round?.tee ?? BASE, i = n - 1;
   const link = (k: number) => (round ? `#/r/${round.id}/${k}/mapa` : `#/mapa/${k}`), prev = n === 1 ? 18 : n - 1, next = n === 18 ? 1 : n + 1;
   const fromTee = `tee ${TEES[tee].toLowerCase()}`, mid = middle(h);
   let me: P = h.tees[tee], onHole = false, target: P | undefined, view = [0, 0, width, height];

@@ -1,5 +1,6 @@
 import type { People } from '../../shared/cartao.js';
 import course from '@course/card.json';
+import club from '@course/club.json';
 import {
   adjustedGross,
   courseHandicap,
@@ -11,8 +12,11 @@ import {
   type Gross,
 } from './whs';
 
-export const TEES = { blue: 'Azul', white: 'Branco', yellow: 'Amarelo' } as const;
-export type Tee = keyof typeof TEES;
+export type Tee = keyof typeof course.tees;
+/** The tees that have a book, in the order of the card; BASE is the one the holes are drawn from. */
+const played = Object.entries(club.tees).filter(([name]) => club.books.includes(name));
+export const TEES = Object.fromEntries(played.map(([name, { key }]) => [key, name[0].toUpperCase() + name.slice(1)])) as Record<Tee, string>;
+export const BASE = played.find(([name]) => name === club.books[0])![1].key as Tee;
 
 /** Self-contained: copies rating, slope and holes, so a new scorecard never changes past rounds. */
 export interface Round {

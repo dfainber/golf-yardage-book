@@ -9,7 +9,7 @@ from shapely.ops import unary_union
 im=Image.open(str(COURSE / "photo.png")).convert("RGB"); A=np.asarray(im).astype(float)
 r,g,b=(nd.gaussian_filter(A[...,i],.55) for i in range(3)); X,Y=np.meshgrid(np.arange(A.shape[1])+.5,np.arange(A.shape[0])+.5)
 c=contourpy.contour_generator(X,Y,np.minimum(np.minimum(r-1.02*g,12)*2+150,r),fill_type="OuterOffset").filled(158,1e4)
-play=unary_union([LineString(line(h,T[h][1])) for h in range(1,19)]); out=[]
+play=unary_union([LineString(line(h)) for h in range(1,19)]); out=[]
 for p,o in zip(*c):
     q=[p[i:j] for i,j in zip(o,o[1:])]; P=Polygon(q[0],[k for k in q[1:] if Polygon(k).area>18]).buffer(0)
     if P.area<45 or P.geom_type!="Polygon" or P.distance(play)>110: continue
@@ -20,6 +20,7 @@ keep=[]
 for i,(P,w) in enumerate(out):
     ok=w>4.2; d.line(list(P.exterior.coords),fill="red" if ok else "cyan",width=2); cx,cy=P.centroid.coords[0]; d.text((cx+9,cy-12),str(i),fill="yellow" if ok else "cyan",font=f,stroke_width=2,stroke_fill="black"); keep.append(dict(i=i,at=[round(cx,1),round(cy,1)],area=round(P.area),w=round(w,1),rep=[round(v,1) for v in P.representative_point().coords[0]]))
 for h in range(1,19):
-    l=line(h,T[h][1]); d.line(l,fill="#4af",width=2); d.text(l[0],f"T{h}",fill="white",font=f,stroke_width=3,stroke_fill="blue"); d.text(l[-1],f"G{h}",fill="white",font=f,stroke_width=3,stroke_fill="green")
+    l=line(h); d.line(l,fill="#4af",width=2); d.text(l[0],f"T{h}",fill="white",font=f,stroke_width=3,stroke_fill="blue"); d.text(l[-1],f"G{h}",fill="white",font=f,stroke_width=3,stroke_fill="green")
 json.dump(keep,open("sand.json","w")); im2.save("all.png")
-for n,(x,y) in enumerate([(0,0),(1,0),(0,1),(1,1)]): im2.crop((x*1200+(100 if x==0 else 0),y*1300,x*1200+1300,y*1300+1420)).save(f"q{n}.png")
+w,h=im2.width//2,im2.height//2
+for n,(x,y) in enumerate([(0,0),(1,0),(0,1),(1,1)]): im2.crop((max(0,x*w-60),max(0,y*h-60),min(im2.width,x*w+w+60),min(im2.height,y*h+h+60))).save(f"q{n}.png")   # quarters, with some overlap

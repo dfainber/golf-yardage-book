@@ -1,9 +1,9 @@
-"""Trace an emblem from a small picture into the course's emblem.txt."""
+"""Trace an emblem from a small picture into the course's emblem.txt: python logo.py logo.png [left top right bottom]"""
 import sys; from pathlib import Path; BASE = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(BASE))
 import sys, numpy as np, contourpy
 from PIL import Image
 from scipy import ndimage as nd
-a=np.asarray(Image.open(sys.argv[1]).convert("RGB")).astype(float)[20:88,196:268]
+a=Image.open(sys.argv[1]).convert("RGB"); a=np.asarray(a.crop([int(v) for v in sys.argv[2:6]]) if len(sys.argv)>5 else a).astype(float)
 g=255-a.mean(axis=2); g-=np.median(g); g/=g.max()
 g=nd.zoom(g,6,order=3); g=nd.gaussian_filter(g,1.6)
 L=contourpy.contour_generator(z=g).lines(.45); L=[l for l in L if len(l)>30]

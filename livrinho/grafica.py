@@ -8,9 +8,9 @@ Trimmed page 105 x 175 mm, a little under the 4.25 x 7 in limit of Clarification
 import sys
 from pathlib import Path
 import fitz
-from holes import CLUB
+from holes import CLUB, COLORS, rgb
 
-MM = 72 / 25.4; W, H, BLEED = 105, 175, 3; INK, PAPER = (15 / 255, 61 / 255, 46 / 255), (253 / 255, 249 / 255, 234 / 255)
+MM = 72 / 25.4; W, H, BLEED = 105, 175, 3; INK, PAPER = (tuple(v / 255 for v in rgb(COLORS[k])) for k in ("dark", "paper")); BASE = CLUB["books"][0]
 MAP = .965          # maps shrink so the emblem stays 4 mm from the knife; greens keep 1:480
 EDGE = 1.2 * MM      # Chrome leaves a dotted hairline where the faded picture meets the page edge
 
@@ -38,8 +38,8 @@ def check():
     for a, b in zip(S[::2], S[1::2]): assert b[0] == a[1] + 1 and a[0] == b[1] + 1      # flipped on the short edge, each page backs the next
 
 
-def main(tee="branco"):
-    check(); down = Path.home() / "Downloads"; name = f"{CLUB['id']}-livrinho" + ("" if tee == "branco" else f"-{tee}"); src = fitz.open(down / f"{name}.pdf"); assert len(src) == 40
+def main(tee=BASE):
+    check(); down = Path.home() / "Downloads"; name = f"{CLUB['id']}-livrinho" + ("" if tee == BASE else f"-{tee}"); src = fitz.open(down / f"{name}.pdf"); assert len(src) == 40
     one = fitz.open()
     for n in range(1, 41):
         p = one.new_page(width=(W + 2 * BLEED) * MM, height=(H + 2 * BLEED) * MM); flat(p, BLEED, BLEED, H, n in (1, 40)); place(p, src, n, BLEED, BLEED); p.set_trimbox(fitz.Rect(BLEED, BLEED, BLEED + W, BLEED + H) * MM)

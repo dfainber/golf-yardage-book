@@ -1,4 +1,4 @@
-"""Enlarged regions with a pixel grid and the current tracing on top. Edit R for another course."""
+"""Each hole enlarged, with a pixel grid and the current tracing on top: python regioes.py [holes] -> r1.png ... r18.png"""
 import sys; from pathlib import Path; BASE = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(BASE))
 import sys; from holes import *; import cv2, json, numpy as np
 from types import SimpleNamespace
@@ -15,9 +15,8 @@ def reg(n,x0,y0,x1,y1,k=2):
     for g in getattr(feat,"WATER",[]): d.line([t(p) for p in g+g[:1]],fill="cyan",width=2)
     for g in getattr(feat,"PATHS",[]): d.line([t(p) for p in g],fill="magenta",width=2)
     for h in range(1,19):
-        d.line([t(p) for p in line(h,T[h][1])],fill="#39f",width=1)
+        d.line([t(p) for p in line(h)],fill="#39f",width=1)
         for i,p in enumerate(T[h]): a=t(p); d.ellipse((a[0]-4,a[1]-4,a[0]+4,a[1]+4),outline="red",width=2); d.text((a[0]+7,a[1]-10),f"{h}{'abcd'[i]}",fill="white",font=fb,stroke_width=2,stroke_fill="black")
     c.save(n+".png")
-R=dict(r1=(0,2020,850,2600),r2=(650,1290,1300,2230),r3=(1000,1330,1650,2270),r4=(800,380,1330,1260),r5=(1380,760,2300,1440),r6=(1480,150,2330,740),r7=(1180,470,1900,920),r8=(1230,1160,2180,1600))
-for n,v in R.items():
-    if len(sys.argv)<2 or n in sys.argv[1:]: reg(n,*v)
+for h in map(int,sys.argv[1:] or range(1,19)):
+    xs,ys=zip(*line(h)); reg(f"r{h}",max(0,int(min(xs))-110),max(0,int(min(ys))-110),min(im.width,int(max(xs))+110),min(im.height,int(max(ys))+110))

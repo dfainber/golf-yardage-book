@@ -1,4 +1,4 @@
-"""Geometry of the course: tracing (trace.json), terrain (relief.npz, 1 m), card, and one Hole in its own frame."""
+"""Geometry of the course: tracing (trace.json), terrain (relief.npz, 1 m, optional), card, and one Hole in its own frame."""
 import json, math, random
 from pathlib import Path
 import contourpy, numpy as np, shapely
@@ -7,24 +7,27 @@ from scipy import ndimage as nd
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import substring, unary_union
 from shapely.prepared import prep
-from holes import CLUB, COURSE, G, ORDER, V, ll, read, yd
+from holes import CLUB, COLORS, COURSE, G, ORDER, V, ll, read, yd
 
 HERE = Path(__file__).parent
 PW, PH = 107.95, 177.8                       # mm, 4.25 x 7 in
-YPX = CLUB["yards_per_pixel"]                                  # yards in one z18 pixel at the course
+PHOTO = Image.open(COURSE / "photo.png").convert("RGB"); _c = PHOTO.width / 2, PHOTO.height / 2
+YPX = round(yd(_c, (_c[0] + 1, _c[1])), 4)     # yards in one z18 pixel at the latitude of the course
 PX = YPX * .9144                             # metres
-TEES = dict(azul="blue", branco="white", amarelo="yellow", vermelho="red")
+TEES = {n: t["key"] for n, t in CLUB["tees"].items()}         # name in the book -> key in card.json
+BOOKS = CLUB["books"]; BASE = BOOKS[0]        # tees that get a book; the first is the one the holes are drawn from
+_lat, _lon = ll(_c); L0, NORTH = math.floor(_lon / 6) * 6 + 3, _lat > 0   # UTM zone
 
 
-def utm(lat, lon, l0=CLUB["utm_meridian"]):
-    """SIRGAS 2000 / UTM, southern hemisphere."""
+def utm(lat, lon, l0=L0):
+    """SIRGAS 2000 (the same as WGS 84 here) / UTM."""
     a, f, k0 = 6378137, 1 / 298.257222101, .9996
     e2 = f * (2 - f); ep = e2 / (1 - e2); p = np.radians(lat); A = np.radians(lon - l0) * np.cos(p)
     N = a / np.sqrt(1 - e2 * np.sin(p) ** 2); t = np.tan(p) ** 2; C = ep * np.cos(p) ** 2
     M = a * ((1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256) * p - (3 * e2 / 8 + 3 * e2 ** 2 / 32 + 45 * e2 ** 3 / 1024) * np.sin(2 * p)
              + (15 * e2 ** 2 / 256 + 45 * e2 ** 3 / 1024) * np.sin(4 * p) - (35 * e2 ** 3 / 3072) * np.sin(6 * p))
     x = k0 * N * (A + (1 - t + C) * A ** 3 / 6) + 500000
-    y = k0 * (M + N * np.tan(p) * (A * A / 2 + (5 - t + 9 * C + 4 * C * C) * A ** 4 / 24)) + 1e7
+    y = k0 * (M + N * np.tan(p) * (A * A / 2 + (5 - t + 9 * C + 4 * C * C) * A ** 4 / 24)) + (0 if NORTH else 1e7)
     return x, y
 
 
@@ -47,12 +50,14 @@ def poly(p): return Polygon(smooth(p)).buffer(0)
 
 CAMPO = read("trace.json")
 CARD = {h["n"]: h for h in read("card.json")["holes"]}
-PHOTO = Image.open(COURSE / "photo.png").convert("RGB")
-_m = np.load(COURSE / "relief.npz"); Z, BOX = _m["cm"] / 100., _m["box"]
+RELIEF = (COURSE / "relief.npz").exists()     # without it the ground is flat and the book says nothing about heights
+if RELIEF: _m = np.load(COURSE / "relief.npz"); Z, BOX = _m["cm"] / 100., _m["box"]
+else: Z, BOX = np.zeros((2, 2)), (0, 0, 2, 2)
 GREENS = {int(h): poly(p) for h, p in CAMPO["greens"].items()}
 WATER = [poly(p).difference(unary_union([poly(i) for i in CAMPO["islands"]])) for p in CAMPO["water"]]
 CREEKS = [LineString(smooth(p, 2, False)).buffer(2.6) for p in CAMPO["creeks"]]
-ROUTE = {h: LineString([CAMPO["tees"][str(h)]["branco"], *V.get(h, []), GREENS[h].centroid.coords[0]]) for h in range(1, 19)}
+ROUTE = {h: LineString([CAMPO["tees"][str(h)][BASE], *V.get(h, []), GREENS[h].centroid.coords[0]]) for h in range(1, 19)}
+MAP_BOX = CLUB.get("map_box") or unary_union([*ROUTE.values(), *GREENS.values()]).buffer(60).bounds
 
 
 def sand_polygons():
@@ -79,11 +84,11 @@ def owner(p):
 
 
 class Hole:
-    """Everything is turned to the hole frame: origin at the white tee, v toward the green, u to the right, in z18 pixels."""
+    """Everything is turned to the hole frame: origin at the BASE tee, v toward the green, u to the right, in z18 pixels."""
     _soft = {}
 
-    def __init__(self, h, tee="branco"):
-        self.n, self.card, self.tee = h, CARD[h], tee; self.par = self.card["par"]; tees = CAMPO["tees"][str(h)]; tee = tees["branco"]; g = G[ORDER[h - 1]]
+    def __init__(self, h, tee=BASE):
+        self.n, self.card, self.tee = h, CARD[h], tee; self.par = self.card["par"]; tees = CAMPO["tees"][str(h)]; tee = tees[BASE]; g = G[ORDER[h - 1]]
         n = math.hypot(g[0] - tee[0], g[1] - tee[1]); e = (g[0] - tee[0]) / n, (g[1] - tee[1]) / n; r = -e[1], e[0]
         self.to = lambda p: ((p[0] - tee[0]) * r[0] + (p[1] - tee[1]) * r[1], (p[0] - tee[0]) * e[0] + (p[1] - tee[1]) * e[1])
         self.inv = lambda q: (tee[0] + q[0] * r[0] + q[1] * e[0], tee[1] + q[0] * r[1] + q[1] * e[1])
@@ -93,7 +98,7 @@ class Hole:
         # the frame is a rotation, so three points give the whole u,v -> grid transform
         o, a, b = (np.array(utm(*ll(self.inv(p)))) for p in ((0, 0), (500, 0), (0, 500))); self.aff = o, (a - o) / 500, (b - o) / 500
         # tees: seen on the photo, or placed from the card along the line of play
-        self.tees = {}; (x0, y0), (x1, y1) = self.line[:2]; m = math.hypot(x1 - x0, y1 - y0); white = self.card["yards"]["white"]
+        self.tees = {}; (x0, y0), (x1, y1) = self.line[:2]; m = math.hypot(x1 - x0, y1 - y0); white = self.card["yards"][TEES[BASE]]
         for c, key in TEES.items():
             card = self.card["yards"][key]
             if c in tees: self.tees[c] = self.to(tees[c]), True, card
@@ -102,7 +107,7 @@ class Hole:
                 self.tees[c] = (self.at(white - card) if d > 0 else (x0 + (x1 - x0) / m * d, y0 + (y1 - y0) / m * d)), False, card
                 if any(w.contains(Point(self.inv(self.tees[c][0]))) for w in WATER): del self.tees[c]   # the card alone put it in a pond: unknown
         self.drops, self.rocks = ([self.to(p) for p in CAMPO[k].get(str(h), [])] for k in ("drops", "rocks"))
-        self.slopes = [(self.to(p[:2]), p[2:]) for p in CAMPO["slopes"].get(str(h), [])]   # {} = metres below this tee
+        self.slopes = [(self.to(p[:2]), p[2:]) for p in CAMPO["slopes"].get(str(h), []) if RELIEF or "{}" not in "".join(p[2:])]   # {} = metres below this tee
         self.o = self.line[0] = self.tees[self.tee][0]; self.base = self.route; self.route = LineString(self.line)   # every distance starts at the chosen tee
         self.fw = [(int(k) % 100 == h, self.turn(poly(p))) for k, p in CAMPO["fairways"].items()]
         own = unary_union([p for mine, p in self.fw if mine] + [self.route, self.green] + [Point(t[0]) for t in self.tees.values()]); a, b, c, d = own.bounds

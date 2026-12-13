@@ -63,6 +63,17 @@ python app.py         # mapas do GPS
 O código é [MIT](LICENSE): use e adapte, mantendo o crédito. A licença **não** cobre:
 
 - o nome e o emblema do Guariroba Golf Club, que são do clube;
-- os dados e mapas do campo (`courses/guariroba/`, `web/public/mapa/`), feitos a partir do OpenStreetMap, de imagem aérea da Esri e do relevo do IGC-SP, e sujeitos aos termos dessas fontes.
+- os dados e mapas do campo (`courses/guariroba/`, `web/public/mapa/`), sujeitos aos termos das fontes abaixo.
+
+## Fontes
+
+Para outro campo, procure nelas os dados do seu e leia os termos de cada uma.
+
+| Dado | Fonte |
+|---|---|
+| Contorno, greens, bancas | [OpenStreetMap](https://www.openstreetmap.org/copyright); para buscar um campo, [overpass turbo](https://overpass-turbo.eu/) |
+| Imagem aérea | [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) |
+| Relevo de 1 m | [IGC-SP](https://www.igc.sp.gov.br/), só no estado de São Paulo. Em outro lugar, procure o levantamento a laser do estado ou da prefeitura |
+| Cartão | O próprio clube |
 
 Contorno do campo: © OpenStreetMap contributors (ODbL).

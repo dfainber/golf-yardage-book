@@ -26,27 +26,36 @@ const text = (x: number, y: number, s: number | string, size: number, cls: strin
   `<text x="${x}" y="${y + size * 0.36}" font-size="${size}" text-anchor="middle" class="${cls}">${s}</text>`;
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(v, max));
 
-/** Tags beside the hazards, on the outer side, pushed apart and kept off the numbers panel. `px` is one screen pixel in map units. */
-function tags(h: HoleMap, me: P, px: number, [vx, vy, vw, vh]: number[], panel: { left: number; right: number; bottom: number }): string {
+interface Box { left: number; right: number; bottom: number }
+/** Tags beside the hazards, on the outer side, pushed apart and kept below whatever is `over` the map (numbers, buttons) and off the line of play. `px` is one screen pixel in map units. */
+function tags(h: HoleMap, me: P, px: number, [vx, vy, vw, vh]: number[], over: Box[]): string {
   const w = 78 * px, tall = 26 * px, step = tall + 4 * px, path = ahead(h, me);
   const inside = ([x, y]: P) => x > vx && x < vx + vw && y > vy && y < vy + vh;
-  const isRight = (r: Reach) => {
-    const i = Math.max(1, path.findIndex((p) => p[1] < r.at[1])), a = path[i - 1], b = path[i];
-    return r.at[0] >= a[0] + (b[1] === a[1] ? 0 : ((r.at[1] - a[1]) / (b[1] - a[1])) * (b[0] - a[0]));
+  const lineAt = (y: number) => { // x of the line of play at that height
+    const i = Math.max(1, path.findIndex((p) => p[1] < y)), a = path[i - 1], b = path[i];
+    return a[0] + (b[1] === a[1] ? 0 : clamp((y - a[1]) / (b[1] - a[1]), 0, 1) * (b[0] - a[0]));
   };
+  const isRight = (r: Reach) => r.at[0] >= lineAt(r.at[1]);
   const found = hazardsAhead(h, me).filter((r) => inside(r.at)).sort((a, b) => a.at[1] - b.at[1]);
-  return [true, false].map((right) => {
-    const put = found.filter((r) => isRight(r) === right).map((r) => ({ r, y: r.at[1], x: clamp(r.at[0] + (right ? 18 * px : -18 * px - w), vx + 6 * px, vx + vw - w - 6 * px) }));
+  const leaders: string[] = [], labels: string[] = []; // every label over every leader
+  for (const right of [true, false]) {
+    const put = found.filter((r) => isRight(r) === right).map((r) => ({ r, y: r.at[1] }));
     for (let i = put.length - 1, y = vy + vh; i >= 0; i--) y = put[i].y = Math.min(put[i].y, y - step); // up from the bottom
-    let y = vy;
-    return put.map((t) => { // then down from the panel
-      const under = t.x < panel.right && t.x + w > panel.left ? panel.bottom + tall / 2 + 6 * px : vy + tall;
-      y = t.y = Math.max(t.y, under, y + step);
-      const label = t.r.far - t.r.near > 120 ? `${Math.round(t.r.near)}+` : `${Math.round(t.r.near)}–${Math.round(t.r.far)}`;
-      return `<path d="M${t.r.at}L${right ? t.x : t.x + w} ${y}" class="leader" stroke-width="${1.5 * px}"/>
-        <rect x="${t.x}" y="${y - tall / 2}" width="${w}" height="${tall}" rx="${6 * px}" class="tag ${t.r.kind}" stroke-width="${px}"/>${text(t.x + w / 2, y, label, 17 * px, t.r.kind)}`;
-    }).join('');
-  }).join('');
+    let last = vy;
+    for (const { r, y: wanted } of put) { // then down from what is over the map
+      const beside = (y: number) => { // off the line all along the height of the tag
+        const line = [y - tall / 2, y, y + tall / 2].map(lineAt), gap = 8 * px;
+        return clamp(right ? Math.max(r.at[0] + 18 * px, Math.max(...line) + gap) : Math.min(r.at[0] - 18 * px, Math.min(...line) - gap) - w, vx + 6 * px, vx + vw - w - 6 * px);
+      };
+      let y = Math.max(wanted, vy + tall, last + step), x = beside(y);
+      for (const o of [...over].sort((a, b) => a.bottom - b.bottom)) if (x < o.right && x + w > o.left && y - tall / 2 < o.bottom + 6 * px) x = beside(y = o.bottom + tall / 2 + 6 * px);
+      last = y;
+      const label = r.far - r.near > 120 ? `${Math.round(r.near)}+` : `${Math.round(r.near)}–${Math.round(r.far)}`;
+      leaders.push(`<path d="M${r.at}L${right ? x : x + w} ${y}" class="leader" stroke-width="${1.5 * px}"/>`);
+      labels.push(`<rect x="${x}" y="${y - tall / 2}" width="${w}" height="${tall}" rx="${6 * px}" class="tag ${r.kind}" stroke-width="${px}"/>${text(x + w / 2, y, label, 17 * px, r.kind)}`);
+    }
+  }
+  return [...leaders, ...labels].join('');
 }
 
 /** Clean view: only the map and the numbers, and the browser's own bars gone too where it allows (not on the iPhone: there, only from the icon). */
@@ -126,8 +135,8 @@ export function showMap(app: HTMLElement, n: number, round?: Round): void {
     panel.classList.toggle('left', mid[0] > view[0] + vw * 0.55); // never over the green
     numbers.innerHTML = ([['Fundo', g.back, ''], ['Meio', g.mid, 'mid'], ['Frente', g.front, '']] as const).map(([k, v, c]) => `<div class="${c}"><dt>${k}</dt><dd>${v && !lost ? Math.round(v) : '—'}</dd></div>`).join('');
     clear.hidden = !target;
-    const box = panel.getBoundingClientRect(), page = svg.getBoundingClientRect();
-    const taken = { left: view[0] + (box.left - page.left) * px, right: view[0] + (box.right - page.left) * px, bottom: view[1] + (box.bottom - page.top) * px };
+    const page = svg.getBoundingClientRect(), taken = [panel, ...app.querySelectorAll('.top > *')].map((e) => e.getBoundingClientRect())
+      .map((box) => ({ left: view[0] + (box.left - page.left) * px, right: view[0] + (box.right - page.left) * px, bottom: view[1] + (box.bottom - page.top) * px }));
     layer.innerHTML = `<path d="${d}" class="halo" stroke-width="${5 * px}"/><path d="${d}" class="play" stroke-width="${2.5 * px}"/>
       <path d="M${mid}v${-30 * px}l${18 * px} ${6 * px} ${-18 * px} ${6 * px}" class="flag" stroke-width="${1.5 * px}"/>
       ${target ? `<circle cx="${target[0]}" cy="${target[1]}" r="${25 * px}" class="target-edge" stroke-width="${7 * px}"/><circle cx="${target[0]}" cy="${target[1]}" r="${25 * px}" class="target" stroke-width="${4 * px}"/><circle cx="${target[0]}" cy="${target[1]}" r="${2.5 * px}"/>

@@ -38,7 +38,9 @@ def back():
             + text(c, 161.5, CLUB["credits"][1], 2.1, FAINT, a="middle") + "</svg>")
 
 
-def guide(tee):
+def guide(tee, screen=False):
+    """How to read the book. On the phone there is no page "beside", no scale and nothing to print: those lines tell how to move around instead."""
+    side = lambda paper, phone: phone if screen else paper
     o = [f'<rect width="{PW}" height="{PH}" fill="{PAPER}"/>', text(7, 16, "Como ler", 8, INK, 400, font="Spectral")]; y = 28; dark, accent = COLORS["names"]
     tag = lambda x, y, a, b, f=PAPER: f'<rect x="{x}" y="{y - 3.8}" width="7.6" height="7.6" rx="1" fill="{f}" stroke="{INK}" stroke-width=".14"/><path d="M{x + .9} {y}h5.8" stroke="{INK}" stroke-width=".14"/>' + text(x + 3.8, y - .85, a, 2.8, INK, 700, "middle") + text(x + 3.8, y + 2.85, b, 2.8, RED, 700, "middle")
     dot = lambda x, y, s: f'<circle cx="{x}" cy="{y}" r="1.65" fill="{INK}"/>' + text(x, y + .88, s, 2.4, "#fff", 700, "middle")
@@ -46,15 +48,15 @@ def guide(tee):
     rows = [(tag(8, 0, "201", "262"), f"{dark}: do tee {tee} até ali.", f"{accent}: dali até o meio do green."),
             (tag(8, 0, "196", "248", "#e2f0f3"), "Etiqueta azulada é água.", "Duas etiquetas: onde começa e onde termina."),
             (f'<rect x="6" y="-2.3" width="12" height="4.6" rx="1" fill="{PAPER}" stroke="{INK}" stroke-width=".14"/>' + text(12, 1, "83–69", 2.8, RED, 700, "middle"), "Obstáculo da chegada: quanto falta", "do começo e do fim dele até o meio do green."),
-            (dot(12, 0, "A"), "Obstáculo ao alcance da saída, por ordem.", "Na tabela da direita, a distância de cada tee."),
-            (f'<circle cx="12" cy="0" r="2.75" fill="{PAPER}" stroke="{ORANGE}" stroke-width=".35"/>' + text(12, .92, "150", 2.6, RED, 700, "middle"), "Faltam 150 jardas para o meio do green.", "Na página ao lado, quanto isso joga com o desnível."),
+            (dot(12, 0, "A"), "Obstáculo ao alcance da saída, por ordem.", side("Na tabela da direita, a distância de cada tee.", "Na página do green, embaixo: a distância de cada tee.")),
+            (f'<circle cx="12" cy="0" r="2.75" fill="{PAPER}" stroke="{ORANGE}" stroke-width=".35"/>' + text(12, .92, "150", 2.6, RED, 700, "middle"), "Faltam 150 jardas para o meio do green.", side("Na página ao lado, quanto isso joga com o desnível.", "Na página do green: quanto isso joga com o desnível.")),
             (arrow.format(0), "Para onde a bola cai no green.", "Seta mais longa, queda mais forte."),
             (rock(9.2, 0) + f'<circle cx="15" cy="0" r="1.3" fill="{PAPER}" stroke="{ORANGE}" stroke-width=".4"/><circle cx="15" cy="0" r=".4" fill="{ORANGE}"/>', "Pedra e drop area.", f"{dark}: do tee até ali. {accent}: até o meio do green.")]
     if not RELIEF: del rows[5]; rows[4] = (*rows[4][:2], f"{accent}, sobre a linha de jogo.")
     for icon, a, b in rows: o.append(f'<g transform="translate(0 {y})">{icon}</g>' + text(25, y - .5, a, 2.9, INK, 600) + text(25, y + 3.6, b, 2.7, GREY)); y += 15.4
     o.append(f'<path d="M7 {y - 3}H101" stroke="#d8d4c0" stroke-width=".15"/>')
-    for s in ("Seta no alto do mapa: quantos metros o green está abaixo ou acima do tee.", "Desnível: regra de bolso de 1 jarda a mais para cada jarda de subida.", "Green em escala 1:480 e página até 10,8 × 17,8 cm: limites da regra 4.3a.",
-              "As quedas do green são a forma geral, medida de avião; não leem o putt fino.", "Imprima em tamanho real, sem ajustar à página."):
+    for s in ("Seta no alto do mapa: quantos metros o green está abaixo ou acima do tee.", "Desnível: regra de bolso de 1 jarda a mais para cada jarda de subida.", side("Green em escala 1:480 e página até 10,8 × 17,8 cm: limites da regra 4.3a.", "Para ver o green, toque em ↓ Green ou deslize o dedo para cima."),
+              "As quedas do green são a forma geral, medida de avião; não leem o putt fino.", side("Imprima em tamanho real, sem ajustar à página.", "Para mudar de buraco, deslize para o lado ou toque no nome dele, embaixo.")):
         if not RELIEF and s.startswith(("Seta", "Desnível", "As quedas")): continue
         o.append(text(7, y + 3, s, 2.6, INK)); y += 5
     return f'<svg viewBox="0 0 {PW} {PH}">{"".join(o)}</svg>'

@@ -319,13 +319,18 @@ def page_green(H):
     return f'<svg viewBox="0 0 {PW} {PH}">{defs}{"".join(o)}</svg>'
 
 
+def head():
+    """Fonts and page size, for every page that Chrome prints."""
+    faces = ("Inter", "100 900", "Inter.ttf"), ("Spectral", 400, "Spectral-Regular.ttf"), ("Spectral", 500, "Spectral-Medium.ttf"), ("Spectral", "400;font-style:italic", "Spectral-Italic.ttf")
+    css = "".join(f"@font-face{{font-family:{n};font-weight:{w};src:url({(FONTS / f).as_uri()})}}" for n, w, f in faces)
+    return f"<meta charset=utf-8><style>{css}@page{{size:{PW}mm {PH}mm;margin:0}}body{{margin:0;font-feature-settings:'tnum'}}svg{{width:{PW}mm;height:{PH}mm;display:block;break-after:page}}.s{{display:flex;background:#8c8f86;padding:8mm;gap:.6mm;width:max-content}}</style>"
+
+
 def main(holes, tee=BASE):
     from playwright.sync_api import sync_playwright
     import conferir, fitz
     conferir.stop()
-    faces = ("Inter", "100 900", "Inter.ttf"), ("Spectral", 400, "Spectral-Regular.ttf"), ("Spectral", 500, "Spectral-Medium.ttf"), ("Spectral", "400;font-style:italic", "Spectral-Italic.ttf")
-    css = "".join(f"@font-face{{font-family:{n};font-weight:{w};src:url({(FONTS / f).as_uri()})}}" for n, w, f in faces)
-    style = f"<meta charset=utf-8><style>{css}@page{{size:{PW}mm {PH}mm;margin:0}}body{{margin:0;font-feature-settings:'tnum'}}svg{{width:{PW}mm;height:{PH}mm;display:block;break-after:page}}.s{{display:flex;background:#8c8f86;padding:8mm;gap:.6mm;width:max-content}}</style>"
+    style = head()
     tmp = HERE / "_pagina.html"; down = Path.home() / "Downloads"; name = BOOK + ("" if tee == BASE else f"-{tee}"); shots = down / name; shots.mkdir(exist_ok=True); pages = []
     with sync_playwright() as p:
         br = p.chromium.launch(channel="chrome"); pg = br.new_page(device_scale_factor=3, viewport={"width": 900, "height": 740}); pg.set_default_timeout(300000)

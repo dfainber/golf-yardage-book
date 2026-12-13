@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw, ImageFont
 import capa, mapa
 from campo import BASE, BOOKS, CARD, CLUB, MAP_BOX, PW
 from holes import skin
-from pagina import BOOK, COLOR, EMBLEM, FONTS, INK, ORANGE, PAPER
+from pagina import BOOK, COLOR, EMBLEM, FONTS, INK, ORANGE, PAPER, HERE, head
 
 source = lambda name: skin((Path(__file__).parent / name).read_text("utf-8"))
 
@@ -27,10 +27,19 @@ def page_to_menu():
     k, ox, oy = capa.on_map(); s = mapa.K / k; return json.dumps([round(v, 4) for v in (PW * s, (MAP_BOX[0] - mapa.X0) * mapa.K - ox * s, (MAP_BOX[1] - mapa.Y0) * mapa.K - oy * s)])
 
 
+def phone_guide(tee):
+    """"Como ler" in the words of the phone; the printed one stays in the PDF."""
+    from playwright.sync_api import sync_playwright
+    tmp = HERE / "_tela.html"; tmp.write_text(head() + capa.guide(tee, screen=True), "utf-8")
+    with sync_playwright() as p:
+        br = p.chromium.launch(channel="chrome"); pg = br.new_page(); pg.goto(tmp.as_uri()); pg.evaluate("document.fonts.ready"); doc = fitz.open(stream=pg.pdf(prefer_css_page_size=True, print_background=True)); br.close()
+    tmp.unlink(); assert len(doc) == 1 and "Na página do green" in doc[0].get_text(); return doc
+
+
 def main(tee=BASE):
     down = Path.home() / "Downloads"; name = BOOK + ("" if tee == BASE else f"-{tee}")
-    book = fitz.open(down / f"{name}.pdf"); assert len(book) == 40, "rode pagina.py antes"; src = []
-    for page in book:
+    book = fitz.open(down / f"{name}.pdf"); assert len(book) == 40, "rode pagina.py antes"; src = []; phone = phone_guide(tee)
+    for page in (book[0], phone[0], *book.pages(2)):
         q = page.get_pixmap(dpi=300); out = io.BytesIO(); Image.frombytes("RGB", (q.width, q.height), q.samples).save(out, "webp", quality=80, method=6); src.append(base64.b64encode(out.getvalue()).decode())
     spreads = [("Capa", [0], ["Capa"]), ("Como ler", [1, 2], ["Como ler", "Mapa do campo"])] + [(f"Buraco {h}", [2 * h + 1, 2 * h + 2], [f"Mapa do buraco {h}", f"Green do buraco {h}"]) for h in range(1, 19)] + [("Contracapa", [39], ["Contracapa"])]
     assert "índice" in book[3].get_text() and "O green" in book[4].get_text()

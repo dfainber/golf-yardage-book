@@ -56,6 +56,13 @@ python app.py         # mapas do GPS
 
 - Distâncias tiradas de foto aérea e do cartão de 2020. Não foram conferidas no campo.
 - O GPS mostra só distância. O livro traz desnível e quedas do green: em competição, confira a regra 4.3a e a regra local antes de usar.
-- Nomes, scores e e-mail ficam só no aparelho de quem usa.
+- Nomes, scores e e-mail ficam só no aparelho de quem usa. O servidor (`deploy/serve.py`) conta aberturas e downloads e, se a Cloudflare informar, a cidade aproximada; não guarda endereço nem identificador.
+
+## Licença
+
+O código é [MIT](LICENSE): use e adapte, mantendo o crédito. A licença **não** cobre:
+
+- o nome e o emblema do Guariroba Golf Club, que são do clube;
+- os dados e mapas do campo (`courses/guariroba/`, `web/public/mapa/`), feitos a partir do OpenStreetMap, de imagem aérea da Esri e do relevo do IGC-SP, e sujeitos aos termos dessas fontes.
 
 Contorno do campo: © OpenStreetMap contributors (ODbL).

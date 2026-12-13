@@ -66,8 +66,10 @@ def course_map():
         x, y = P(r.coords[-1]); o.append(f'<path d="M{x:.2f} {y:.2f}v-3.2" stroke="{INK}" stroke-width=".2"/><path d="M{x:.2f} {y - 3.2:.2f}l1.9 .65-1.9 .65z" fill="{ORANGE}"/>')
     for name, p in CAMPO["places"].items():
         if name == "_": continue
-        x, y = P(p); roof = f"M{x - 2.1:.2f} {y:.2f}L{x:.2f} {y - 1.7:.2f}L{x + 2.1:.2f} {y:.2f}Z"; posts = f"M{x - 1.5:.2f} {y:.2f}h3v1.7h-3z" if name == "clubhouse" else f"M{x - 1.5:.2f} {y:.2f}h.45v1.7h-.45zM{x + 1.05:.2f} {y:.2f}h.45v1.7h-.45z"
-        o.append(f'<path d="{roof}{posts}" fill="{ORANGE}" stroke="{PAPER}" stroke-width=".5" paint-order="stroke"/>' + text(x, y + 4.1, name, 2.3, INK, 700, "middle", halo=True))
+        x, y = P(p[-2:]); (tx, ty) = P(p[:2])
+        if len(p) == 4: o.append(f'<path d="M{x + 1:.2f} {y + 1:.2f}L{tx:.2f} {ty:.2f}" stroke="{ORANGE}" stroke-width=".35"/><circle cx="{tx:.2f}" cy="{ty:.2f}" r=".6" fill="{ORANGE}" stroke="{PAPER}" stroke-width=".2"/>')
+        roof = f"M{x - 2.1:.2f} {y:.2f}L{x:.2f} {y - 1.7:.2f}L{x + 2.1:.2f} {y:.2f}Z"; posts = f"M{x - 1.5:.2f} {y:.2f}h3v1.7h-3z" if name == "clubhouse" else f"M{x - 1.5:.2f} {y:.2f}h.45v1.7h-.45zM{x + 1.05:.2f} {y:.2f}h.45v1.7h-.45z"
+        o.append(f'<path d="{roof}{posts}" fill="{ORANGE}" stroke="{PAPER}" stroke-width=".5" paint-order="stroke"/>' + text(x, y - 2.5 if len(p) == 4 else y + 4.1, name, 2.3, INK, 700, "middle", halo=True))
     tot = {c: sum(CARD[h]["yards"][k_] or 0 for h in CARD) for c, k_ in TEES.items()}; tot.update(CLUB["totals"])   # totals read from the card where some holes were not
     for i, c in enumerate(TEES): x = 8.3 + i * 24; o.append(f'<circle cx="{x}" cy="170.6" r="1.25" fill="{COLOR[c]}" stroke="{INK}" stroke-width=".18"/>' + text(x + 2.4, 171.6, f"{tot[c]:,}".replace(",", "."), 2.9, INK, 600) + text(x + 11.5, 171.6, c, 2.2, GREY))
     o.append(f'<g transform="translate(98 14)"><path d="M0 -4L1.2 0H-1.2Z" fill="{INK}"/><path d="M0 4L1.2 0H-1.2Z" fill="{PAPER}" stroke="{INK}" stroke-width=".15"/></g>' + text(98, 8.6, "N", 2.2, INK, 600, "middle"))

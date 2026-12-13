@@ -39,7 +39,7 @@ export async function showHistory(app: HTMLElement, message = ''): Promise<void>
     <h1>${esc(club.short)} GPS</h1>
     ${install ? '<button id="to-install">Instalar no celular</button>' : ''}
     <a class="button primary" href="#/nova">Nova rodada</a>
-    <a class="button maps" href="#/mapa/1">Ver os 18 buracos</a>
+    <a class="button maps" href="#/campo">Mapa do campo</a>
     ${rounds.length ? '' : '<p>Nenhuma rodada ainda.</p>'}
     <ul class="rounds">${rounds
       .map((r) => {

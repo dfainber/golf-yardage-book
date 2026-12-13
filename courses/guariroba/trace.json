@@ -216,7 +216,7 @@
   ]
  },
  "slopes": {"6":[[1051.5,1657.5,"ladeira","desce 7 m"],[1262.7,1549.5,"degrau","sobe 7 m"]],"15":[[1738.3,1180.3,"até a água","desce 11 m"]],"11":[[1539.5,749.7,"fundo do vale","{} m abaixo"]]},
- "places": {"_": "clubhouse: the roof on the photo; quiosque: in the woods by the tee of the 10th, roof at 2237,398", "clubhouse": [1428, 2222], "quiosque": [2243, 416]},
+ "places": {"_": "clubhouse: the roof on the photo; quiosque: in the woods left of the green of the 10th, pin dropped on 2026-12-13; the last two values are where the picture goes, with a line to the real spot, when it would cover something", "clubhouse": [1428, 2222], "quiosque": [1807, 622, 1712, 535]},
  "reach": {"15":130},
  "bushes": [
   [

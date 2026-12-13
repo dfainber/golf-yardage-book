@@ -1,3 +1,4 @@
+import overview from '@course/course-map.json';
 import maps from '@course/map.json';
 import course from '@course/card.json';
 import { ahead, greenYards, hazardsAhead, middle, toMap, yards, type HoleMap, type P, type Reach } from '../geo';
@@ -5,6 +6,7 @@ import { allRounds } from '../db';
 import { allNotes, holeStats, saveNote } from '../memory';
 import { decimal, TEES, type Round } from '../round';
 import { steppers, wireScore } from './score';
+import { courseMenu, onCourse } from '../../../shared/campo.js';
 import { esc, lastPeople } from '../../../shared/cartao.js';
 
 const { width, height } = maps;
@@ -70,6 +72,21 @@ function clean(on: boolean): void {
 }
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) clean(false); }); // left with the phone's back gesture
 
+/** All 18 holes: a tap opens the map of a hole. `from` is the hole one came from. */
+export function showCourse(app: HTMLElement, round?: Round, from?: number): void {
+  const link = (n: number) => (round ? `#/r/${round.id}/${n}/mapa` : `#/mapa/${n}`);
+  const [back, label] = from ? [link(from), `Buraco ${from}`] : round ? [`#/r/${round.id}/cartao`, 'Cartão'] : ['#/', 'Início'];
+  app.innerHTML = `<header class="links"><a class="back" href="${back}">‹ ${label}</a></header><h1>O campo</h1><div class="whole"></div><p class="hint">Toque num buraco para abrir o mapa dele.</p><p class="hint" id="where" role="status"></p>`;
+  const menu = courseMenu(app.querySelector('.whole')!, overview, (n) => { location.hash = link(n); }), say = (s: string) => { app.querySelector('#where')!.textContent = s; };
+  if (from) menu.mark(from);
+  if (!('geolocation' in navigator)) return;
+  watch = navigator.geolocation.watchPosition(({ coords }) => {
+    const here = onCourse(overview, coords.latitude, coords.longitude);
+    menu.here(here);
+    say(here ? 'O ponto azul é você.' : 'Você está fora do campo.');
+  }, (error) => say(error.code === error.PERMISSION_DENIED ? 'GPS bloqueado: sem o ponto azul.' : 'Sem sinal de GPS.'), { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+}
+
 export function showMap(app: HTMLElement, n: number, round?: Round): void {
   const h = maps.holes[n - 1] as unknown as HoleMap, hole = course.holes[n - 1], tee = round?.tee ?? 'white', i = n - 1;
   const link = (k: number) => (round ? `#/r/${round.id}/${k}/mapa` : `#/mapa/${k}`), prev = n === 1 ? 18 : n - 1, next = n === 18 ? 1 : n + 1;
@@ -86,7 +103,7 @@ export function showMap(app: HTMLElement, n: number, round?: Round): void {
       <button class="memory"></button>
       <nav class="bar">
         <a href="${link(prev)}" aria-label="Buraco ${prev}">‹</a>
-        <h1>${n}<small>Par ${hole.par} · SI ${hole.si}<br>${hole.yards[tee]} jd</small></h1>
+        <h1><a class="pick" href="${round ? `#/r/${round.id}/campo/${n}` : `#/campo/${n}`}" aria-label="Buraco ${n}. Escolher outro no mapa do campo">${n}</a><small>Par ${hole.par}<br>Índice ${hole.si}<br>${hole.yards[tee]} jd</small></h1>
         ${round ? '<button class="open"></button>' : '<span></span>'}
         <a href="${link(next)}" aria-label="Buraco ${next}">›</a>
       </nav>

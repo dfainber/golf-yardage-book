@@ -68,6 +68,9 @@ dialog::backdrop { background: #0009; }
 dialog div { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 dialog button { background: #0f3d2e; border-radius: 12px; font-size: 20px; }
 dialog button[aria-current] { background: #f07f1e; color: #000; }
+#menu-dialog { box-sizing: border-box; width: min(460px, 100vw - 12px, 74dvh); max-width: none; max-height: 98dvh; padding: 8px; overflow: auto; }
+#menu-dialog figure { margin: 0; }
+#menu-dialog div { margin-top: 8px; }
 dialog .wide { grid-column: span 3; font-size: 16px; }
 @media (min-aspect-ratio: 1/1) { /* wide screen: both pages side by side, like the open book */
   section { display: flex; justify-content: center; overflow: hidden; }
@@ -85,13 +88,14 @@ dialog .wide { grid-column: span 3; font-size: 16px; }
 </nav>
 <button id="close" aria-label="Sair da tela cheia">✕</button>
 <p id="hint" role="status" hidden>Toque na página para ver o score e os botões</p>
-<dialog id="menu-dialog" aria-label="Ir para"><div></div></dialog>
+<dialog id="menu-dialog" aria-label="Ir para"><figure></figure><div></div></dialog>
 <dialog id="card" aria-label="Cartão"><h2>Cartão</h2><div class="halves"></div><div id="totals"></div><button id="to-fed">Jogadores e envio do cartão</button><div class="two"><button class="plain" id="wipe">Apagar cartão</button><button data-close>Fechar</button></div></dialog>
 <dialog id="sheet" aria-label="Score do buraco"><h2></h2><div id="steps"></div><button id="to-marker">Marcar também o score de outro jogador</button><div class="two"><button class="plain" id="to-card">Ver cartão</button><button data-close>Fechar</button></div></dialog>
 <script>
 {{CARTAO}}
+{{CAMPO}}
 addCardStyle();
-const $ = (s) => document.querySelector(s), book = $('main'), spreads = [...book.children], menu = $('#menu-dialog'), grid = menu.firstElementChild;
+const $ = (s) => document.querySelector(s), book = $('main'), spreads = [...book.children], menu = $('#menu-dialog'), grid = menu.lastElementChild;
 const last = spreads.length - 1, clamp = (i) => Math.max(0, Math.min(last, i));
 const kept = () => { try { return localStorage.getItem('hole'); } catch { return 0; } }; // reopening mid-round lands on the same hole
 let at = clamp(Number(location.hash.slice(1) || kept()) || 0);
@@ -192,15 +196,16 @@ addEventListener('keydown', (e) => {
 });
 
 spreads.forEach((s, i) => {
-  const b = document.createElement('button'), hole = s.dataset.name.startsWith('Buraco');
-  b.textContent = hole ? s.dataset.name.slice(7) : s.dataset.name;
-  b.setAttribute('aria-label', s.dataset.name);
-  if (!hole) b.className = 'wide';
+  if (i > 1) return; // the holes are on the map, and the back cover is the last page
+  const b = document.createElement('button');
+  b.className = 'wide'; b.textContent = s.dataset.name;
   b.addEventListener('click', () => { menu.close(); go(i); });
-  if (i < last) grid.append(b);
+  grid.append(b);
 });
+const course = courseMenu(menu.firstElementChild, {{MAP}}, (hole) => { menu.close(); go(hole + 1); });
 $('#where').addEventListener('click', () => {
   [...grid.children].forEach((b, i) => b.toggleAttribute('aria-current', i === at));
+  course.mark(hole() + 1);
   menu.showModal();
 });
 document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d || 'close' in e.target.dataset) d.close(); }));

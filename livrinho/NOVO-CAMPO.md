@@ -11,7 +11,7 @@ O código serve para qualquer campo; o que muda é a pasta `courses/<campo>/`. C
 | 5 | Greens e linhas de jogo | `lines.json` | Marcar na foto. Quem conhece o campo confirma qual green é de qual buraco. |
 | 6 | Contornos | `trace.json` | `ferramentas/` abre a foto ampliada com grade de pixels. Green, fairway, água, riacho e caminho à mão; areia sai pela cor e só se confirma. |
 | 7 | Emblema (opcional) | `emblem.txt` | `python ferramentas/logo.py logo.png` (ajustar o recorte). Emblema é marca do clube: pedir autorização. Sem o arquivo, o livro sai sem emblema. |
-| 8 | Mapa do celular | `map.json` e `web/public/mapa/` | `python app.py` gera os dois a partir do resto. |
+| 8 | Mapa do celular | `map.json` e `web/public/mapa/` | `python app.py` gera os dois a partir do resto. `python mapa.py` gera `course-map.json`, o mapa do campo inteiro que serve de menu. |
 
 Depois: `python pagina.py 8 1 13` para testar três buracos e `python pagina.py` para os 18. As fontes Inter e Spectral (Google Fonts) ficam em `livrinho/fonts/`.
 

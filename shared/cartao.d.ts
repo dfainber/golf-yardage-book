@@ -22,6 +22,7 @@ export function sendFile(file: File): Promise<boolean>;
 export function suggest(players: Player[], taken: string[], typed?: string): Player[];
 export function peopleFields(people: People): string;
 export function wirePeople(root: HTMLElement, people: People, changed: (people: People, picked?: string) => void): void;
+export function cardOf(card: Card, key: string): Card;
 export function cardText(card: Card): string;
 export function cardImage(card: Card): HTMLCanvasElement;
 export function openFederation(card: Card & { save(people: People): void; done(): void }): void;

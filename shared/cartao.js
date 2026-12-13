@@ -27,7 +27,7 @@ const css = `
 #fed h3 { margin: 20px 0 0; font-size: 18px; }
 #fed [hidden] { display: none; }
 #fed label { display: block; margin-top: 8px; font-size: 14px; font-weight: 600; }
-#fed input { display: block; width: 100%; min-height: 44px; box-sizing: border-box; margin-top: 2px; padding: 8px 12px; border: 2px solid #0f3d2e80; border-radius: 10px; background: #fff; color: #000; font: inherit; font-size: 17px; }
+#fed input, #fed select { display: block; width: 100%; min-height: 44px; box-sizing: border-box; margin-top: 2px; padding: 8px 12px; border: 2px solid #0f3d2e80; border-radius: 10px; background: #fff; color: #000; font: inherit; font-size: 17px; }
 #fed hr { margin: 16px 0; border: 0; border-top: 2px solid #0f3d2e33; }
 #fed dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; }
 #fed dd { margin: 0; font-weight: 700; }
@@ -162,12 +162,22 @@ export function paperCard(rows, hole) {
 }
 
 const person = (name, id) => `${name || '–'}${id ? ` (nº ${id})` : ''}`;
-/** The card as text, for the e-mail. */
-export function cardText({ club, date, tee, handicap, mine, theirs, people }) {
-  const nine = (list, from) => `${list.slice(from, from + 9).map((s) => s || '-').join(' ')} = ${sum(list.slice(from, from + 9)) || '-'}`;
-  const card = (who, list) => [who, `Ida: ${nine(list, 0)}`, `Volta: ${nine(list, 9)}`, `Total: ${sum(list) || '-'}`, ''];
-  return [club.name, `Data: ${date}`, `Tee: ${tee}`, ...(handicap ? [handicap] : []), 'Volta para Handicap: Sim', '', ...card(`Jogador: ${person(people.me, people.meId)}`, mine),
-    `Marcador: ${person(people.marker || people.marks, people.markerId)}`, '', ...othersOf(people, theirs).flatMap((o) => card(`Score de ${o.name}`, o.scores))].join('\n').trim();
+/** The card of one player: 'me' or one of OTHERS; anything else is everybody's. The handicap is mine and does not go with the others. */
+export function cardOf(card, key) {
+  const { people, theirs } = card, k = OTHERS.indexOf(key);
+  if (key === 'me') return { ...card, people: { ...people, marks: '', third: '', fourth: '', marker: people.marker || people.marks } };
+  if (k < 0 || !people[key]) return card;
+  const marked = key === 'marks', id = marked && !people.marker ? people.markerId : memory().players.find((p) => same(p.name, people[key]))?.id;
+  return { ...card, handicap: '', mine: theirs[k], people: { ...NOBODY, me: people[key], meId: id || '', marker: marked ? people.me : '', markerId: marked ? people.meId : '' } };
+}
+
+/** The card as text, for the e-mail: one line per hole, with everybody's score. */
+export function cardText({ club, date, tee, par, handicap, mine, theirs, people }) {
+  const players = [{ name: people.me, scores: mine }, ...othersOf(people, theirs)], alone = players.length === 1;
+  const line = (label, value) => `${label}: ${players.map((p) => `${alone ? '' : `${firstName(p.name) || 'Jogador'} `}${value(p.scores) || '-'}`).join(', ')}`;
+  const nine = (name, from) => [...par.slice(from, from + 9).map((n, k) => line(`Buraco ${from + k + 1} (par ${n})`, (list) => list[from + k])), line(name, (list) => sum(list.slice(from, from + 9))), ''];
+  return [club.name, `Data: ${date}`, `Tee: ${tee}`, ...(handicap ? [handicap] : []), 'Volta para Handicap: Sim', `Jogador: ${person(people.me, people.meId)}`, `Marcador: ${person(people.marker || people.marks, people.markerId)}`, '',
+    ...nine('Ida', 0), ...nine('Volta', 9), line('Total', sum)].join('\n');
 }
 
 /** The whole card as a picture: to send to the marker or attach at the federation. */
@@ -226,6 +236,7 @@ export function openFederation({ club, date, tee, par, si, handicap, mine, their
   box.id = 'fed'; box.setAttribute('aria-labelledby', 'fed-title');
   box.innerHTML = `<h2 id="fed-title">Jogadores</h2>${peopleFields(now)}<hr>
     <h2>Enviar o cartão</h2>${missing ? `<p><b>${missing === 1 ? 'Falta 1 buraco' : `Faltam ${missing} buracos`}</b> no seu score.</p>` : ''}
+    <label class="whose">De quem<select name="whose"></select></label>
     <button class="send" type="button">Enviar cartão em imagem</button><p>WhatsApp, e-mail ou outro app do celular.</p>
     <label>E-mail de quem recebe (fica guardado)<input name="email" type="email" inputmode="email" autocomplete="off" maxlength="80" value="${esc(now.email)}"></label>
     <a class="go-fed mail">Escrever e-mail com o score</a><p>Abre o seu e-mail com tudo escrito. Confira e toque em enviar.</p><hr>
@@ -242,15 +253,24 @@ export function openFederation({ club, date, tee, par, si, handicap, mine, their
     <h3>4. Envio</h3><p>Em <b>Cartões</b>, toque em <b>Enviar</b>. Quem aprova é o clube.</p>
     <button class="shut" type="button">Fechar</button>`;
   const $ = (s) => box.querySelector(s);
-  const who = () => { $('.who').textContent = [now.marker || now.marks, now.markerId && `nº ${now.markerId}`].filter(Boolean).join(', ') || 'Preencha o nome e o número no começo desta tela.'; $('.mail').href = `mailto:${encodeURIComponent(now.email)}?subject=${encodeURIComponent(`Cartão ${club.name} ${date}${now.me ? ` - ${now.me}` : ''}`)}&body=${encodeURIComponent(cardText({ ...card, people: now }).replace(/\n/g, '\r\n'))}`; $('.copy-id').hidden = !now.markerId; $('.copy-id').textContent = 'Copiar o nº de filiação'; };
+  const chosen = () => cardOf({ ...card, people: now }, $('[name=whose]').value);
+  const who = () => {
+    const select = $('[name=whose]'), kept = select.value, others = othersOf(now, theirs);
+    select.innerHTML = '<option value="all">Todos os jogadores</option>' + [['me', now.me || 'Só o meu'], ...others.map((o) => [OTHERS[o.k], o.name])].map(([key, name]) => `<option value="${key}">${key === 'me' && !now.me ? '' : 'Só '}${esc(name)}</option>`).join('');
+    select.value = [...select.options].some((o) => o.value === kept) ? kept : 'all';
+    $('.whose').hidden = !others.length;
+    const { people: { me } } = chosen();
+    $('.who').textContent = [now.marker || now.marks, now.markerId && `nº ${now.markerId}`].filter(Boolean).join(', ') || 'Preencha o nome e o número no começo desta tela.'; $('.mail').href = `mailto:${encodeURIComponent(now.email)}?subject=${encodeURIComponent(`Cartão ${club.name} ${date}${me ? ` - ${me}` : ''}`)}&body=${encodeURIComponent(cardText(chosen()).replace(/\n/g, '\r\n'))}`; $('.copy-id').hidden = !now.markerId; $('.copy-id').textContent = 'Copiar o nº de filiação';
+  };
   who();
+  $('[name=whose]').addEventListener('change', who);
   const change = (names) => { now = { ...names, email: now.email }; who(); save(now); };
   wirePeople(box, now, change);
   $('[name=email]').addEventListener('input', (e) => { now = { ...now, email: e.target.value.trim() }; change(now); });
   $('.copy-id').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(now.markerId); $('.copy-id').textContent = 'Copiado ✓'; } catch { $('.copy-id').textContent = 'Não consegui copiar'; }
   });
-  box.querySelectorAll('.picture, .send').forEach((button) => button.addEventListener('click', () => cardImage({ ...card, people: now }).toBlob((blob) => void sendFile(new File([blob], `cartao-${club.id}-${date.split('/').reverse().join('-')}.png`, { type: 'image/png' })))));
+  box.querySelectorAll('.picture, .send').forEach((button) => button.addEventListener('click', () => cardImage(button.matches('.picture') ? cardOf({ ...card, people: now }, 'me') : chosen()).toBlob((blob) => void sendFile(new File([blob], `cartao-${club.id}-${date.split('/').reverse().join('-')}.png`, { type: 'image/png' })))));
   $('.shut').addEventListener('click', () => box.close());
   box.addEventListener('close', () => { box.remove(); rememberPeople(now); done(); });
   document.body.append(box); box.showModal(); box.scrollTop = 0;

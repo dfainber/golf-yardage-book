@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest';
-import { numberRow, paperCard, scoreRow, cardText, lastPeople, rememberPeople, rename, shape, suggest } from '../../shared/cartao.js';
+import { cardOf, numberRow, paperCard, scoreRow, cardText, lastPeople, rememberPeople, rename, shape, suggest } from '../../shared/cartao.js';
 
 const store = new Map<string, string>();
 beforeEach(() => {
@@ -52,8 +52,13 @@ test('typing offers the players that match, by any name or by number', () => {
 test('card as text', () => {
   const card = { club: { id: 'x', name: 'Campo' }, date: '12/12/2026', tee: 'branco', par: Array(18).fill(4), si: Array(18).fill(1), handicap: 'Handicap Index 10,0', mine: [...Array(17).fill(4), 5], theirs: [Array(18).fill(null), Array(18).fill(null), Array(18).fill(5)], people: { ...nobody, me: 'Ana', meId: '1', marks: 'Beto', fourth: 'Davi' } };
   expect(cardText(card)).toContain('Tee: branco\nHandicap Index 10,0\n');
-  expect(cardText(card)).toContain('Jogador: Ana (nº 1)\nIda: 4 4 4 4 4 4 4 4 4 = 36\nVolta: 4 4 4 4 4 4 4 4 5 = 37\nTotal: 73');
-  expect(cardText(card)).toMatch(/Score de Beto\n[^]*Score de Davi\nIda: 5 5 5 5 5 5 5 5 5 = 45\n[^]*Total: 90$/);
+  const lines = cardText(card).split('\n');
+  expect(lines).toContain('Jogador: Ana (nº 1)');
+  expect(lines).toContain('Buraco 1 (par 4): Ana 4, Beto -, Davi 5');
+  expect(lines).toContain('Buraco 18 (par 4): Ana 5, Beto -, Davi 5');
+  expect(lines).toContain('Volta: Ana 37, Beto -, Davi 45');
+  expect(lines.at(-1)).toBe('Total: Ana 73, Beto -, Davi 90');
+  expect(cardText({ ...card, people: { ...nobody, me: 'Ana' } })).toContain('\nBuraco 18 (par 4): 5\nVolta: 37\n');
 });
 
 test('the card as on paper: two nines, one line per player, with their sums', () => {
@@ -63,4 +68,16 @@ test('the card as on paper: two nines, one line per player, with their sums', ()
   expect(html).not.toContain('<Ana');
   expect(html.match(/Ana/g)).toHaveLength(2);
   expect([...html.matchAll(/<td class="sum">(\d*)</g)].map((m) => m[1])).toEqual(['', '45', '', '']);
+});
+
+test('the card of one player only', () => {
+  const nine = (n: number) => Array(18).fill(n);
+  const card = { club: { id: 'x', name: 'Campo' }, date: '', tee: '', par: nine(4), si: nine(1), handicap: 'HI 10', mine: nine(4), theirs: [nine(5), nine(6), nine(7)], people: { ...nobody, me: 'Ana', meId: '1', marks: 'Beto', markerId: '2', third: 'Caio' } };
+  expect(cardOf(card, 'all')).toBe(card);
+  expect(cardOf(card, 'fourth')).toBe(card);
+  expect(cardText(cardOf(card, 'me'))).toMatch(/HI 10\n[^]*Jogador: Ana \(nº 1\)\nMarcador: Beto \(nº 2\)\n[^]*Total: 72$/);
+  const beto = cardText(cardOf(card, 'marks'));
+  expect(beto).toMatch(/Jogador: Beto \(nº 2\)\nMarcador: Ana \(nº 1\)\n[^]*Buraco 1 \(par 4\): 5\n[^]*Total: 90$/);
+  expect(beto).not.toContain('HI 10');
+  expect(cardText(cardOf(card, 'third'))).toMatch(/Jogador: Caio\nMarcador: –\n[^]*Total: 108$/);
 });

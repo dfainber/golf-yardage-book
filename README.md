@@ -47,6 +47,7 @@ Python 3.12+, Chrome, e `pip install numpy scipy shapely contourpy pillow pymupd
 cd livrinho
 python pagina.py      # o livro em PDF
 python grafica.py     # folhas A3 para a gráfica
+python mapa.py        # mapa do campo inteiro, menu dos dois apps
 python tela.py        # o livro na tela
 python app.py         # mapas do GPS
 ```

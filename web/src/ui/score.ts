@@ -81,7 +81,7 @@ export function showHole(app: HTMLElement, round: Round, n: number): void {
   app.innerHTML = `
     <section class="hole">
       <header><h1>Buraco ${n}</h1><a class="back" href="#/r/${round.id}/${n}/mapa">Mapa</a><a class="back" href="${card}">Cartão</a></header>
-      <p class="facts"><b>Par ${hole.par}</b> <b>${hole.yards} jd</b> <b>SI ${hole.si}</b></p>
+      <p class="facts"><b>Par ${hole.par}</b> <b>${hole.yards} jd</b> <b>Índice ${hole.si}</b></p>
       <p class="receives">${receives(t.strokes[i])}</p>
       ${steppers(round, i)}
       <div class="pair">

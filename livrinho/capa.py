@@ -60,8 +60,13 @@ def guide(tee):
     return f'<svg viewBox="0 0 {PW} {PH}">{"".join(o)}</svg>'
 
 
+def on_map():
+    """Scale of the map page and where the corner of MAP_BOX falls, in mm: also used by tela.py to know which hole was touched."""
+    x0, y0, x1, y1 = MAP_BOX; k = min(97 / (x1 - x0), 138 / (y1 - y0)); return k, (PW - (x1 - x0) * k) / 2, 37
+
+
 def course_map():
-    x0, y0, x1, y1 = MAP_BOX; k = min(97 / (x1 - x0), 138 / (y1 - y0)); ox, oy = (PW - (x1 - x0) * k) / 2, 37; P = lambda p: (ox + (p[0] - x0) * k, oy + (p[1] - y0) * k)
+    x0, y0, x1, y1 = MAP_BOX; k, ox, oy = on_map(); P = lambda p: (ox + (p[0] - x0) * k, oy + (p[1] - y0) * k)
     wet = unary_union(WATER + CREEKS).intersection(box(x0, y0, x1, y1)); play = unary_union([r.buffer(62) for r in ROUTE.values()] + [g.buffer(45) for g in GREENS.values()]).buffer(25).buffer(-25)
     o = [f'<rect width="{PW}" height="{PH}" fill="{PAPER}"/>', text(7, 16, "O campo", 8, INK, 400, font="Spectral"), f'<g opacity=".55">{lines(x0, y0, x1, y1, P, 5, "#b9c3a6", .1)}</g>']
     o.append(f'<path d="{svg_path(play, P)}" fill="#dfe7cc"/>' + "".join(f'<path d="{svg_path(poly(p), P)}" fill="#b4cf95"/>' for p in CAMPO["fairways"].values()))

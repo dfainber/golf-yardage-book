@@ -1,9 +1,10 @@
 """The book as one self-contained page for the screen: python tela.py [azul|amarelo] -> Downloads/<course>-livrinho*-tela.html (after pagina.py)."""
-import base64, hashlib, io, json, shutil, sys
+import base64, hashlib, io, json, re, shutil, subprocess, sys
 from pathlib import Path
 import fitz
 from PIL import Image, ImageDraw, ImageFont
-from campo import BASE, BOOKS, CARD, CLUB, COURSE
+import capa, mapa
+from campo import BASE, BOOKS, CARD, CLUB, MAP_BOX, PW
 from holes import skin
 from pagina import BOOK, COLOR, EMBLEM, FONTS, INK, ORANGE, PAPER
 
@@ -21,6 +22,11 @@ def icon(cover, round_cut=False, side=1024) -> Image.Image:
     return out
 
 
+def page_to_menu():
+    """[a, x, y]: a point of the map page, in widths of the page, times a plus x, y is a point of the menu map."""
+    k, ox, oy = capa.on_map(); s = mapa.K / k; return json.dumps([round(v, 4) for v in (PW * s, (MAP_BOX[0] - mapa.X0) * mapa.K - ox * s, (MAP_BOX[1] - mapa.Y0) * mapa.K - oy * s)])
+
+
 def main(tee=BASE):
     down = Path.home() / "Downloads"; name = BOOK + ("" if tee == BASE else f"-{tee}")
     book = fitz.open(down / f"{name}.pdf"); assert len(book) == 40, "rode pagina.py antes"; src = []
@@ -31,7 +37,8 @@ def main(tee=BASE):
     body = "".join(f'<section data-name="{n}"{" class=dark" if len(p) == 1 else ""}>' + "".join(f'<img alt="{a}" decoding="async" src="data:image/webp;base64,{src[i]}">' for i, a in zip(p, alt)) + "</section>" for n, p, alt in spreads)
     pic = icon(book[0]); here = Path(__file__).parent; png = io.BytesIO(); pic.resize((180, 180), Image.LANCZOS).save(png, "png")
     pic.save(here / "livro.ico", sizes=[(n, n) for n in (16, 32, 48, 64, 128, 256)])
-    page = source("tela.html").replace("{{CARTAO}}", source("../shared/cartao.js").replace("\nexport ", "\n")).replace("{{CAMPO}}", source("../shared/campo.js").replace("\nexport ", "\n")).replace("{{MAP}}", (COURSE / "course-map.json").read_text("utf-8")).replace("{{TEE}}", tee).replace("{{CLUB}}", json.dumps({k: CLUB[k] for k in ("id", "name")}, ensure_ascii=False)).replace("{{PAR}}", json.dumps([h["par"] for h in CARD.values()])).replace("{{SI}}", json.dumps([h["si"] for h in CARD.values()])).replace("{{PAGES}}", body); uri = f"data:image/png;base64,{base64.b64encode(png.getvalue()).decode()}"
+    page = source("tela.html").replace("{{CARTAO}}", source("../shared/cartao.js").replace("\nexport ", "\n")).replace("{{CAMPO}}", source("../shared/campo.js").replace("\nexport ", "\n")).replace("{{MAP}}", mapa.draw(mapa.BOOK)).replace("{{PAGE}}", page_to_menu()).replace("{{TEE}}", tee).replace("{{CLUB}}", json.dumps({k: CLUB[k] for k in ("id", "name")}, ensure_ascii=False)).replace("{{PAR}}", json.dumps([h["par"] for h in CARD.values()])).replace("{{SI}}", json.dumps([h["si"] for h in CARD.values()])).replace("{{PAGES}}", body); uri = f"data:image/png;base64,{base64.b64encode(png.getvalue()).decode()}"
+    script = "\n".join(re.findall(r"<script[^>]*>(.*?)</script>", page, re.S)); subprocess.run(["node", "--check", "-"], input=script, text=True, encoding="utf-8", check=True)   # the shared files are pasted in: a name used twice would stop the whole page
     out = down / f"{name}-tela.html"; out.write_text(page.replace("{{HEAD}}", f'<link rel="icon" href="{uri}">').replace("{{INSTALL}}", ""), "utf-8"); print(out, out.stat().st_size // 2 ** 20, "MB")
     # the same page as an installable app: home-screen icon on iPhone and Android, works offline
     app = here / "app-livro" / tee; app.mkdir(parents=True, exist_ok=True); (app / "icon-180.png").write_bytes(png.getvalue())

@@ -71,6 +71,8 @@ dialog button { background: #0f3d2e; border-radius: 12px; font-size: 20px; }
 dialog button[aria-current] { background: #f07f1e; color: #000; }
 #menu-dialog { box-sizing: border-box; width: min(460px, 100vw - 12px, 74dvh); max-width: none; max-height: 98dvh; padding: 8px; overflow: auto; }
 #menu-dialog figure { margin: 0; }
+#menu-dialog .course [data-hole] circle { stroke: #fdf9ea; }
+#menu-dialog .course .now circle { stroke: #0f3d2e; }
 #menu-dialog div { margin-top: 8px; }
 dialog .wide { grid-column: span 3; font-size: 16px; }
 @media (min-aspect-ratio: 1/1) { /* wide screen: both pages side by side, like the open book */
@@ -126,7 +128,7 @@ const paint = () => {
   $('#steps').innerHTML = players.map((p) => `${both ? `<p class="who">${esc(p.name)}</p>` : ''}<div class="step"><button data-step="-1" data-who="${p.k}" aria-label="${esc(p.name)} uma a menos">−</button><output aria-live="polite">${p.scores[editing] || '–'}</output><button data-step="1" data-who="${p.k}" aria-label="${esc(p.name)} uma a mais">+</button></div>`).join('');
   if (step) $(`#steps [data-who="${who}"][data-step="${step}"]`)?.focus(); // the redraw dropped the focus
   const cells = (f) => players.map(f).join(''), first = (p) => (p.k ? esc(firstName(p.name)) : 'Você');
-  $('#card .halves').innerHTML = paperCard([numberRow('Par', PAR), numberRow('Índice', SI, false), ...players.map((p) => scoreRow(both ? first(p) : 'Score', p.scores, PAR))],
+  $('#card .halves').innerHTML = paperCard([numberRow('Par', PAR), numberRow('Índice', SI, false), ...players.map((p) => scoreRow(both ? (p.k ? firstName(p.name) : 'Você') : 'Score', p.scores, PAR))],
     (i) => `<button data-hole="${i}" aria-label="Buraco ${i + 1}, par ${PAR[i]}${cells((p) => `, ${both ? first(p) : 'score'} ${p.scores[i] || 'sem score'}`)}">${i + 1}</button>`);
   $('#totals').innerHTML = cells((p) => { const played = p.scores.filter(Boolean).length; return `<p class="total"><span>${both ? `${first(p)}: ` : ''}${played === 18 ? 'Total' : `${played} de 18 buracos`}</span><span><b>${add(p.scores, 0, 18) || '–'}</b> ${played ? `(${versus(p.scores)})` : ''}</span></p>`; });
 };
@@ -205,7 +207,13 @@ spreads.forEach((s, i) => {
   b.addEventListener('click', () => { menu.close(); go(i); });
   grid.append(b);
 });
-const course = courseMenu(menu.firstElementChild, {{MAP}}, (hole) => { menu.close(); go(hole + 1); });
+const MAP = {{MAP}}, course = courseMenu(menu.firstElementChild, MAP, (hole) => { menu.close(); go(hole + 1); });
+// The map page is a picture: a tap near a hole goes to it, anywhere else does what it does on every page.
+$('img[alt="Mapa do campo"]').addEventListener('click', (e) => {
+  const img = e.target, r = img.getBoundingClientRect(), ratio = img.naturalHeight / img.naturalWidth, w = Math.min(r.width, r.height / ratio), [a, x, y] = {{PAGE}};
+  const hole = closestHole(MAP.routes, [((e.clientX - r.left - (r.width - w) / 2) / w) * a + x, ((e.clientY - r.top - (r.height - w * ratio) / 2) / w) * a + y], (18 / w) * a);
+  if (hole) { e.stopPropagation(); go(hole + 1); }
+});
 $('#where').addEventListener('click', () => {
   [...grid.children].forEach((b, i) => b.toggleAttribute('aria-current', i === at));
   course.mark(hole() + 1);

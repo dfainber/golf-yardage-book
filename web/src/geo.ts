@@ -66,7 +66,7 @@ export const hazardsAhead = (h: HoleMap, me: P): Reach[] => {
     const use = kind === 'water' && cross.length ? cross : pts; // sand: the whole bunker, even when the line only clips it
     const by = [...use].sort((a, b) => gap(me, a) - gap(me, b));
     const near = yards(h, me, by[0]), far = yards(h, me, by[by.length - 1]);
-    if (near < 20 || near > 280 || yards(h, by[by.length - 1], mid) > left - 10) return [];
+    if ((kind === 'water' ? far : near) < 20 || near > 280 || yards(h, by[by.length - 1], mid) > left - 10) return [];
     return [{ kind, near, far, at: use === cross ? [(by[0][0] + by[by.length - 1][0]) / 2, (by[0][1] + by[by.length - 1][1]) / 2] : by[0] }];
   });
 };

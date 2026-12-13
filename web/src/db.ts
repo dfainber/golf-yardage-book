@@ -16,7 +16,10 @@ const open = () =>
     req.onerror = () => reject(req.error);
   }));
 
-const rounds = async (mode: IDBTransactionMode) => (await open()).transaction('rounds', mode).objectStore('rounds');
+const rounds = async (mode: IDBTransactionMode): Promise<IDBObjectStore> => {
+  const store = async () => (await open()).transaction('rounds', mode).objectStore('rounds');
+  try { return await store(); } catch { opening = undefined; return store(); } // the browser may drop the connection of a page left in the background
+};
 
 /** Resolves only once the transaction is committed. */
 const write = async (change: (store: IDBObjectStore) => void): Promise<void> => {

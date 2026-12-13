@@ -48,6 +48,11 @@ describe('distances', () => {
       expect(Math.abs(z[1] - far)).toBeLessThan(3);
     });
   });
+  it('water that starts right in front of the tee is shown, as in the book', () => {
+    const [z] = hazardsAhead(hole(13), hole(13).tees.yellow).filter((x) => x.kind === 'water');
+    expect(Math.abs(z.near - 18)).toBeLessThan(3);
+    expect(Math.abs(z.far - 125)).toBeLessThan(3);
+  });
   it('the island green: the water in front of it is measured up to the island', () => {
     const h = hole(12), mid = middle(h), me = h.line[0];
     const [z] = hazardsAhead(h, me).filter((x) => x.kind === 'water');

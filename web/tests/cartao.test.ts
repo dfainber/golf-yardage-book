@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest';
-import { cardText, lastPeople, rememberPeople, rename, shape, suggest } from '../../shared/cartao.js';
+import { numberRow, paperCard, scoreRow, cardText, lastPeople, rememberPeople, rename, shape, suggest } from '../../shared/cartao.js';
 
 const store = new Map<string, string>();
 beforeEach(() => {
@@ -7,12 +7,13 @@ beforeEach(() => {
   vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });
 });
 const players = () => JSON.parse(store.get('people')!).players;
-const nobody = { me: '', meId: '', marks: '', marker: '', markerId: '', email: '' };
+const nobody = { me: '', meId: '', marks: '', marker: '', markerId: '', third: '', fourth: '', email: '' };
 
 test('boxes and circles stop at two', () => {
-  expect(shape(5, 4)).toEqual({ kind: 'over', times: 1 });
-  expect(shape(9, 4)).toEqual({ kind: 'over', times: 2 });
-  expect(shape(3, 5)).toEqual({ kind: 'under', times: 2 });
+  expect(shape(5, 4)).toEqual({ kind: 'over', times: 1, more: false });
+  expect(shape(6, 4)).toEqual({ kind: 'over', times: 2, more: false });
+  expect(shape(7, 4)).toEqual({ kind: 'over', times: 2, more: true });
+  expect(shape(3, 5)).toEqual({ kind: 'under', times: 2, more: false });
   expect(shape('X', 4).times).toBe(0);
 });
 
@@ -49,6 +50,17 @@ test('typing offers the players that match, by any name or by number', () => {
 });
 
 test('card as text', () => {
-  const card = { club: { id: 'x', name: 'Campo' }, date: '12/12/2026', tee: 'branco', par: Array(18).fill(4), mine: [...Array(17).fill(4), 5], theirs: Array(18).fill(null), people: { ...nobody, me: 'Ana', meId: '1', marks: 'Beto' } };
+  const card = { club: { id: 'x', name: 'Campo' }, date: '12/12/2026', tee: 'branco', par: Array(18).fill(4), si: Array(18).fill(1), handicap: 'Handicap Index 10,0', mine: [...Array(17).fill(4), 5], theirs: [Array(18).fill(null), Array(18).fill(null), Array(18).fill(5)], people: { ...nobody, me: 'Ana', meId: '1', marks: 'Beto', fourth: 'Davi' } };
+  expect(cardText(card)).toContain('Tee: branco\nHandicap Index 10,0\n');
   expect(cardText(card)).toContain('Jogador: Ana (nº 1)\nIda: 4 4 4 4 4 4 4 4 4 = 36\nVolta: 4 4 4 4 4 4 4 4 5 = 37\nTotal: 73');
+  expect(cardText(card)).toMatch(/Score de Beto\n[^]*Score de Davi\nIda: 5 5 5 5 5 5 5 5 5 = 45\n[^]*Total: 90$/);
+});
+
+test('the card as on paper: two nines, one line per player, with their sums', () => {
+  const par = Array(18).fill(4), html = paperCard([numberRow('SI', par, false), scoreRow('<Ana>', [...Array(9).fill(5), 'X', ...Array(8).fill(null)], par)], (i) => `[${i}]`);
+  expect(html.match(/<table>/g)).toHaveLength(2);
+  expect(html).toContain('[17]');
+  expect(html).not.toContain('<Ana');
+  expect(html.match(/Ana/g)).toHaveLength(2);
+  expect([...html.matchAll(/<td class="sum">(\d*)</g)].map((m) => m[1])).toEqual(['', '45', '', '']);
 });

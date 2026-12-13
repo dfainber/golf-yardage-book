@@ -41,4 +41,7 @@ export const saveRound = (round: Round): Promise<void> => {
   return write((store) => store.put(round));
 };
 
+/** From a backup: as they were, all or none. */
+export const restoreRounds = (list: Round[]): Promise<void> => write((store) => list.forEach((round) => store.put(round)));
+
 export const deleteRound = (id: string): Promise<void> => write((store) => store.delete(id));

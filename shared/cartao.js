@@ -5,6 +5,21 @@ const css = `
 .mark.over { border-color: #0f3d2e; border-radius: 4px; }
 .mark i { display: grid; place-items: center; width: 100%; height: 100%; box-sizing: border-box; border: inherit; border-radius: inherit; font-style: normal; }
 .mark.x2 { padding: 1px; }
+.mark.more { position: relative; }
+.mark.more::after { content: '+'; position: absolute; top: -9px; right: -8px; width: 15px; height: 15px; border-radius: 50%; background: #0f3d2e; color: #fff; font-size: 14px; font-weight: 700; line-height: 14px; text-align: center; }
+/* the card as on paper: holes across, one line per player; the two nines side by side when the phone is lying down */
+.paper { display: flex; flex-direction: column; gap: 16px; margin: 12px 0; }
+.paper table { flex: 1; width: 100%; margin: 0; border-collapse: collapse; table-layout: fixed; background: #fff; color: #000; text-align: center; font-variant-numeric: tabular-nums; }
+.paper th, .paper td { height: 24px; padding: 0; border: 1px solid #0f3d2e40; font-size: 14px; font-weight: 500; }
+.paper th:first-child { width: 54px; padding-left: 2px; overflow: hidden; text-align: left; font-size: 11px; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+.paper .sum { width: 32px; background: #e7e8da; font-weight: 700; }
+.paper thead th, .paper thead .sum { height: 44px; background: #0f3d2e; color: #fff; font-size: 12px; font-weight: 700; }
+.paper thead :is(a, button) { display: grid; place-items: center; width: 100%; min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: #fff; font: 700 17px/1 system-ui, sans-serif; text-decoration: none; }
+.paper .score th, .paper .score td { height: 40px; }
+.paper .score td { font-size: 17px; cursor: pointer; }
+.paper .mark { width: 25px; height: 25px; border-width: 1.5px; font-size: 16px; vertical-align: middle; }
+.paper .mark.more::after { top: -8px; right: -5px; width: 12px; height: 12px; font-size: 12px; line-height: 11px; }
+@media (min-width: 640px) { .paper { flex-direction: row; gap: 8px; } .paper th:first-child { width: 64px; font-size: 12px; } }
 #fed { width: min(460px, 94vw); max-height: 94dvh; overflow: auto; box-sizing: border-box; margin: auto; padding: 16px; border: 0; border-radius: 20px; background: #fdf9ea; color: #0f3d2e; font: 500 16px/1.35 system-ui, sans-serif; }
 #fed::backdrop { background: #0009; }
 #fed h2 { margin: 0 0 8px; font-size: 20px; }
@@ -25,6 +40,7 @@ const css = `
 .people p { margin: 0; font-size: 14px; }
 .people [hidden] { display: none; }
 .people .both { display: grid; grid-template-columns: 1.7fr 1fr; gap: 8px; align-items: end; }
+.people .even { grid-template-columns: 1fr 1fr; }
 .people label, #fed .people label { display: block; margin: 0; font-size: 14px; font-weight: 600; }
 .people input:not([type="radio"]) { min-height: 48px; margin-top: 2px; padding: 8px 10px; font-size: 18px; }
 .people .chips, #fed .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -36,14 +52,14 @@ const css = `
 export const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const firstName = (name) => String(name ?? '').trim().split(/\s+/)[0].slice(0, 8);
 
-/** As on paper: a box for a bogey, two for anything worse; a circle for a birdie, two for anything better. */
+/** As on paper: a box for a bogey, two for a double, two and a small + for anything worse; a circle for a birdie, two for anything better. */
 export function shape(score, par) {
-  if (typeof score !== 'number' || !score || score === par) return { kind: '', times: 0 };
-  return { kind: score < par ? 'under' : 'over', times: Math.min(2, Math.abs(score - par)) };
+  if (typeof score !== 'number' || !score || score === par) return { kind: '', times: 0, more: false };
+  return { kind: score < par ? 'under' : 'over', times: Math.min(2, Math.abs(score - par)), more: score - par > 2 };
 }
 export function mark(score, par) {
-  const { kind, times } = shape(score, par), inner = Math.max(0, times - 1);
-  return `<span class="mark ${kind} x${times}">${'<i>'.repeat(inner)}${score || ''}${'</i>'.repeat(inner)}</span>`;
+  const { kind, times, more } = shape(score, par), inner = Math.max(0, times - 1);
+  return `<span class="mark ${kind} x${times}${more ? ' more' : ''}">${'<i>'.repeat(inner)}${score || ''}${'</i>'.repeat(inner)}</span>`;
 }
 
 export function addCardStyle() {
@@ -53,7 +69,10 @@ export function addCardStyle() {
   document.head.prepend(style); // each app's own rules win
 }
 
-const NOBODY = { me: '', meId: '', marks: '', marker: '', markerId: '', email: '' };
+const NOBODY = { me: '', meId: '', marks: '', marker: '', markerId: '', third: '', fourth: '', email: '' };
+/** Whose scores I keep besides mine; their lists always come in this order. */
+export const OTHERS = ['marks', 'third', 'fourth'];
+export const othersOf = (people, theirs) => OTHERS.flatMap((key, k) => (people?.[key] ? [{ k, name: people[key], scores: theirs[k] }] : []));
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const memory = () => { try { return { last: {}, players: [], ...JSON.parse(localStorage.getItem('people')) }; } catch { return { last: {}, players: [] }; } };
 
@@ -64,8 +83,15 @@ export const lastPeople = () => ({ ...NOBODY, ...memory().last });
 export function rememberPeople(people) {
   let { players } = memory();
   const add = (name, id) => { if (name) players = [{ name, id: id || players.find((p) => same(p.name, name))?.id || '' }, ...players.filter((p) => !same(p.name, name))]; };
-  add(people.marker, people.markerId); add(people.marks, people.marker ? '' : people.markerId); add(people.me, people.meId);
+  add(people.fourth); add(people.third); add(people.marker, people.markerId); add(people.marks, people.marker ? '' : people.markerId); add(people.me, people.meId);
   try { localStorage.setItem('people', JSON.stringify({ last: people, players: players.slice(0, 30) })); } catch { /* no storage: typed again next time */ }
+}
+
+/** Everybody remembered on this phone; `addPlayers` brings the ones of a backup, without changing who is already here. */
+export const knownPlayers = () => memory().players;
+export function addPlayers(list) {
+  const { last, players } = memory();
+  localStorage.setItem('people', JSON.stringify({ last, players: [...players, ...list.filter((p) => !players.some((q) => same(p.name, q.name)))].slice(0, 30) }));
 }
 
 const IDS = { me: 'meId', marks: 'markerId', marker: 'markerId' };
@@ -90,85 +116,111 @@ export function peopleFields(people) {
   return `<div class="people">
     <div class="both">${field('me', 'Seu nome')}${field('meId', 'Nº Federação')}</div><div class="chips" data-for="me"></div>
     <div class="both">${field('marks', 'Marcador')}${field('markerId', 'Nº Federação')}</div><div class="chips" data-for="marks"></div>
-    <p>Você marca o score dele e ele marca o seu.</p>
+    <p>Você marca o score do marcador e ele marca o seu.</p>
+    <div class="both even">${field('third', '3º jogador')}${field('fourth', '4º jogador')}</div><div class="chips" data-for="third"></div>
     <details ${people.marker ? 'open' : ''}><summary>Quem marca você é outra pessoa?</summary>${field('marker', 'Nome de quem marca você (o nº acima é dele)')}</details></div>`;
 }
 /** `changed` gets the names, and the key when a remembered player was picked. */
 export function wirePeople(root, people, changed) {
   let now = { ...NOBODY, ...people };
+  const KEYS = ['me', 'meId', 'marks', 'markerId', 'marker', 'third', 'fourth'];
   const { players } = memory(), input = (key) => root.querySelector(`.people [name="${key}"]`);
   const chips = (typing) => {
-    for (const key of ['me', 'marks']) {
-      const others = suggest(players, [now.me, now.marks], typing === key || typing === IDS[key] ? now[typing] : '');
-      root.querySelector(`[data-for="${key}"]`).innerHTML = others.map((p) => `<button type="button" data-name="${esc(p.name)}">${esc(p.name)}</button>`).join('') + (key === 'marks' && now.marks ? '<button type="button" data-name="">Sem marcador</button>' : '');
+    for (const key of ['me', 'marks', 'third']) {
+      const here = typing && (typing === key || typing === IDS[key] || (key === 'third' && typing === 'fourth'));
+      const full = key === 'third' && now.third && now.fourth && !here;
+      const others = full ? [] : suggest(players, [now.me, ...OTHERS.map((k) => now[k])], here ? now[typing] : '');
+      root.querySelector(`[data-for="${key}"]`).innerHTML = others.map((p) => `<button type="button" data-name="${esc(p.name)}">${esc(p.name)}</button>`).join('') + (key === 'marks' && now.marks ? '<button type="button" data-name="">Sem marcador</button>' : '') + (key === 'third' && (now.third || now.fourth) ? '<button type="button" data-name="">Sem 3º e 4º</button>' : '');
     }
   };
-  const show = (typing) => { for (const key of ['me', 'meId', 'marks', 'markerId', 'marker']) if (key !== typing) input(key).value = now[key]; chips(typing); };
-  for (const key of ['me', 'meId', 'marks', 'markerId', 'marker']) {
-    input(key).addEventListener('input', (e) => { const value = e.target.value.trim(); now = IDS[key] ? rename(now, key, value, players) : { ...now, [key]: value }; show(key); changed(now); });
+  let slot = 'third'; // the one being typed, or the first empty one, takes the name picked
+  const show = (typing) => { for (const key of KEYS) if (key !== typing) input(key).value = now[key]; chips(typing); };
+  for (const key of KEYS) {
+    input(key).addEventListener('input', (e) => { if (key === 'third' || key === 'fourth') slot = key; const value = e.target.value.trim(); now = IDS[key] ? rename(now, key, value, players) : { ...now, [key]: value }; show(key); changed(now); });
   }
   root.querySelectorAll('[data-for]').forEach((list) => list.addEventListener('click', (e) => {
     const name = e.target.closest('[data-name]')?.dataset.name, key = list.dataset.for;
     if (name === undefined) return;
-    if (!name) now = { ...now, marker: '' };
-    now = rename(now, key, name, players); show(); changed(now, key);
+    if (key === 'third') { now = name ? { ...now, [slot]: name } : { ...now, third: '', fourth: '' }; }
+    else now = rename(name ? now : { ...now, marker: '' }, key, name, players);
+    slot = now.third ? 'fourth' : 'third';
+    show(); changed(now, key);
   }));
+  if (now.third) slot = 'fourth';
   chips();
 }
 
 const sum = (list) => list.reduce((a, b) => a + (typeof b === 'number' ? b : 0), 0);
 
+/** One line of the card: a player's scores, or numbers such as par and index (`adds` false: no sum). */
+export const scoreRow = (label, scores, par) => ({ label, score: true, values: scores, cells: scores.map((s, i) => mark(s, par[i])), adds: true });
+export const numberRow = (label, values, adds = true) => ({ label, values, cells: values.map((v) => v ?? ''), adds });
+/** The card as on paper. `hole(i)` is the link or button over each column. */
+export function paperCard(rows, hole) {
+  const nine = (name, from) => `<table><thead><tr><th scope="col">Buraco</th>${[...Array(9).keys()].map((k) => `<th scope="col">${hole(from + k)}</th>`).join('')}<th scope="col" class="sum">${name}</th></tr></thead><tbody>${rows.map((r) => `<tr${r.score ? ' class="score"' : ''}><th scope="row">${esc(r.label)}</th>${r.cells.slice(from, from + 9).map((c, k) => `<td data-hole="${from + k}">${c}</td>`).join('')}<td class="sum">${(r.adds && sum(r.values.slice(from, from + 9))) || ''}</td></tr>`).join('')}</tbody></table>`;
+  return `<div class="paper">${nine('Ida', 0)}${nine('Volta', 9)}</div>`;
+}
+
 const person = (name, id) => `${name || '–'}${id ? ` (nº ${id})` : ''}`;
 /** The card as text, for the e-mail. */
-export function cardText({ club, date, tee, mine, theirs, people }) {
+export function cardText({ club, date, tee, handicap, mine, theirs, people }) {
   const nine = (list, from) => `${list.slice(from, from + 9).map((s) => s || '-').join(' ')} = ${sum(list.slice(from, from + 9)) || '-'}`;
   const card = (who, list) => [who, `Ida: ${nine(list, 0)}`, `Volta: ${nine(list, 9)}`, `Total: ${sum(list) || '-'}`, ''];
-  return [club.name, `Data: ${date}`, `Tee: ${tee}`, 'Volta para Handicap: Sim', '', ...card(`Jogador: ${person(people.me, people.meId)}`, mine),
-    `Marcador: ${person(people.marker || people.marks, people.markerId)}`, ...(people.marks ? ['', ...card(`Score de ${people.marks}`, theirs)] : [])].join('\n').trim();
+  return [club.name, `Data: ${date}`, `Tee: ${tee}`, ...(handicap ? [handicap] : []), 'Volta para Handicap: Sim', '', ...card(`Jogador: ${person(people.me, people.meId)}`, mine),
+    `Marcador: ${person(people.marker || people.marks, people.markerId)}`, '', ...othersOf(people, theirs).flatMap((o) => card(`Score de ${o.name}`, o.scores))].join('\n').trim();
 }
 
 /** The whole card as a picture: to send to the marker or attach at the federation. */
-export function cardImage({ club, date, tee, par, mine, theirs, people }) {
-  const c = document.createElement('canvas'), g = c.getContext('2d'), W = 1600, rows = people.marks ? 2 : 1, H = 470 + rows * 84;
+export function cardImage({ club, date, tee, par, si, handicap, mine, theirs, people }) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), W = 1600, rows = 1 + othersOf(people, theirs).length, H = 520 + rows * 84;
   c.width = W; c.height = H;
   const font = (size, weight = 600) => { g.font = `${weight} ${size}px system-ui, sans-serif`; };
   const write = (text, x, y, size, color = '#0f3d2e', align = 'center', weight = 600, max) => { font(size, weight); g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(text, x, y, max); };
   g.fillStyle = '#fdf9ea'; g.fillRect(0, 0, W, H); g.fillStyle = '#0f3d2e'; g.fillRect(0, 0, W, 110);
-  write(club.name.toUpperCase(), 45, 55, 40, '#f07f1e', 'left', 700); write(`${date} · tee ${tee}`, W - 45, 55, 32, '#fdf9ea', 'right');
+  write(club.name.toUpperCase(), 45, 55, 40, '#f07f1e', 'left', 700); write(`${date} · tee ${tee}`, W - 45, handicap ? 38 : 55, 32, '#fdf9ea', 'right'); if (handicap) write(handicap, W - 45, 80, 26, '#fdf9ea', 'right');
   const X = [45, 275]; // left edges: label, 9 holes, out, 9 holes, in, total
   for (let k = 0; k < 21; k++) X.push(X[k + 1] + (k === 9 || k === 19 ? 76 : k === 20 ? 84 : 58));
   const mid = (k) => (X[k + 1] + X[k + 2]) / 2; // k: 0-8 out, 9 = out total, 10-18 in, 19 = in total, 20 = total
-  const line = (label, cells, y, h, paint) => {
+  const line = (label, cells, y, h, paint, adds = true) => {
     write(label, X[0] + 10, y + h / 2, 26, '#0f3d2e', 'left', 700, 210);
-    const all = [...cells.slice(0, 9), sum(cells.slice(0, 9)) || '', ...cells.slice(9), sum(cells.slice(9)) || '', sum(cells) || ''];
+    const all = [...cells.slice(0, 9), (adds && sum(cells.slice(0, 9))) || '', ...cells.slice(9), (adds && sum(cells.slice(9))) || '', (adds && sum(cells)) || ''];
     all.forEach((v, k) => { if (k === 9 || k >= 19) { g.fillStyle = '#0f3d2e14'; g.fillRect(X[k + 1], y, X[k + 2] - X[k + 1], h); } paint(v, mid(k), y + h / 2, k); });
     g.strokeStyle = '#0f3d2e55'; g.lineWidth = 2; g.strokeRect(X[0], y, X[22] - X[0], h);
   };
   let y = 140;
   g.fillStyle = '#0f3d2e'; g.fillRect(X[0], y, X[22] - X[0], 50); write('Buraco', X[0] + 10, y + 25, 26, '#fdf9ea', 'left', 700);
   [...Array(9).keys()].map((i) => i + 1).concat('Ida', [...Array(9).keys()].map((i) => i + 10), 'Volta', 'Total').forEach((v, k) => write(v, mid(k), y + 25, 24, '#fdf9ea'));
-  y += 50; line('Par', par, y, 50, (v, x, cy) => write(v, x, cy, 24)); y += 50;
+  y += 50; const small = (v, x, cy) => write(v, x, cy, 24);
+  line('Par', par, y, 50, small); y += 50; line('Índice', si, y, 50, small, false); y += 50;
   const scores = (label, list) => {
     line(label, list.map((v) => v || ''), y, 84, (v, x, cy, k) => {
       const total = k === 9 || k >= 19, s = total ? { times: 0 } : shape(v, par[k < 9 ? k : k - 1]);
       write(v, x, cy, total ? 34 : 30, '#000', 'center', 700);
       g.lineWidth = 2.5; g.strokeStyle = s.kind === 'under' ? '#c2500a' : '#0f3d2e';
       for (let n = 0; n < s.times; n++) { const r = 25 - n * 5; g.beginPath(); if (s.kind === 'under') g.arc(x, cy, r, 0, 7); else g.rect(x - r, cy - r, 2 * r, 2 * r); g.stroke(); }
+      if (s.more) { g.fillStyle = '#0f3d2e'; g.beginPath(); g.arc(x + 25, cy - 25, 10, 0, 7); g.fill(); write('+', x + 25, cy - 25, 20, '#fff', 'center', 700); }
     });
     y += 84;
   };
-  scores(people.me || 'Jogador', mine); if (people.marks) scores(people.marks, theirs);
+  scores(people.me || 'Jogador', mine); othersOf(people, theirs).forEach((o) => scores(o.name, o.scores));
   const marker = people.marker || people.marks; y += 96;
   for (const [x, who] of [[45, `Jogador: ${people.me || ''}${people.meId ? ` (nº ${people.meId})` : ''}`], [830, `Marcador: ${marker || ''}${people.markerId ? ` (nº ${people.markerId})` : ''}`]]) { g.fillStyle = '#0f3d2e'; g.fillRect(x, y, 725, 2); write(who, x, y + 26, 24, '#0f3d2e', 'left', 600, 725); }
   write('Para conferência. O cartão oficial é o da Federação ou o do torneio.', W / 2, H - 28, 22);
   return c;
 }
 
+/** Hands a file to the phone's own share sheet, or downloads it. false when the person gave up. */
+export async function sendFile(file) {
+  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return true; } catch (error) { if (error.name === 'AbortError') return false; } }
+  const link = document.createElement('a'); link.href = URL.createObjectURL(file); link.download = file.name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  return true;
+}
+
 /** Who marks whom, and the round ready to be typed at my.cbgolfe.com.br. `save` gets the names as they change; `done` runs when it closes. */
-export function openFederation({ club, date, tee, par, mine, theirs, people, save, done }) {
+export function openFederation({ club, date, tee, par, si, handicap, mine, theirs, people, save, done }) {
   addCardStyle();
   document.getElementById('fed')?.remove();
-  const box = document.createElement('dialog'), card = { club, date, tee, par, mine, theirs };
+  const box = document.createElement('dialog'), card = { club, date, tee, par, si, handicap, mine, theirs };
   let now = { ...NOBODY, ...people };
   const missing = mine.filter((s) => !s).length, half = (from) => mine.slice(from, from + 9);
   box.id = 'fed'; box.setAttribute('aria-labelledby', 'fed-title');
@@ -198,11 +250,7 @@ export function openFederation({ club, date, tee, par, mine, theirs, people, sav
   $('.copy-id').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(now.markerId); $('.copy-id').textContent = 'Copiado ✓'; } catch { $('.copy-id').textContent = 'Não consegui copiar'; }
   });
-  box.querySelectorAll('.picture, .send').forEach((button) => button.addEventListener('click', () => cardImage({ ...card, people: now }).toBlob(async (blob) => {
-    const name = `cartao-${club.id}-${date.split('/').reverse().join('-')}.png`, file = new File([blob], name, { type: 'image/png' });
-    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (error) { if (error.name === 'AbortError') return; } }
-    const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-  })));
+  box.querySelectorAll('.picture, .send').forEach((button) => button.addEventListener('click', () => cardImage({ ...card, people: now }).toBlob((blob) => void sendFile(new File([blob], `cartao-${club.id}-${date.split('/').reverse().join('-')}.png`, { type: 'image/png' })))));
   $('.shut').addEventListener('click', () => box.close());
   box.addEventListener('close', () => { box.remove(); rememberPeople(now); done(); });
   document.body.append(box); box.showModal(); box.scrollTop = 0;

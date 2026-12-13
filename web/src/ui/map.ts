@@ -1,13 +1,33 @@
 import maps from '@course/map.json';
 import course from '@course/card.json';
 import { ahead, greenYards, hazardsAhead, middle, toMap, yards, type HoleMap, type P, type Reach } from '../geo';
-import { TEES, type Round } from '../round';
+import { allRounds } from '../db';
+import { allNotes, holeStats, saveNote } from '../memory';
+import { decimal, TEES, type Round } from '../round';
 import { steppers, wireScore } from './score';
+import { esc, lastPeople } from '../../../shared/cartao.js';
 
 const { width, height } = maps;
 let watch: number | undefined;
 
+// The screen stays on while the map is open. The phone takes the lock back when the app is hidden, and may refuse it to save battery.
+let awake = false, lock: WakeLockSentinel | undefined;
+async function keepAwake(): Promise<void> {
+  if (!awake || lock || document.visibilityState !== 'visible') return;
+  try {
+    const got = await navigator.wakeLock?.request('screen');
+    if (!got) return;
+    if (!awake || lock) return void got.release();
+    lock = got;
+    got.addEventListener('release', () => { if (lock === got) lock = undefined; });
+  } catch { /* refused: the screen goes off as usual */ }
+}
+document.addEventListener('visibilitychange', () => void keepAwake());
+
 export function leaveMap(): void {
+  awake = false;
+  void lock?.release();
+  lock = undefined;
   if (watch !== undefined) navigator.geolocation.clearWatch(watch);
   watch = undefined;
 }
@@ -63,6 +83,7 @@ export function showMap(app: HTMLElement, n: number, round?: Round): void {
       <div class="green"><dl></dl><p class="gps" role="status"></p></div>
       <button class="clear" hidden>Limpar ✕</button>
       ${import.meta.env.DEV ? '<label class="sim">Simular caminhada <input type="range" min="0" max="100" value="0"></label>' : ''}
+      <button class="memory"></button>
       <nav class="bar">
         <a href="${link(prev)}" aria-label="Buraco ${prev}">‹</a>
         <h1>${n}<small>Par ${hole.par} · SI ${hole.si}<br>${hole.yards[tee]} jd</small></h1>
@@ -72,6 +93,10 @@ export function showMap(app: HTMLElement, n: number, round?: Round): void {
       ${round ? `<dialog class="sheet" aria-label="Score do buraco ${n}"><h2>Buraco ${n} · par ${hole.par}</h2><div class="steppers"></div>
         <p id="save-error" class="error" role="alert"></p>
         <div class="pair"><button class="close">Voltar ao mapa</button><a class="button primary" href="${link(next)}">Buraco ${next} ›</a></div></dialog>` : ''}
+      <dialog class="sheet note" aria-label="Memória do buraco ${n}"><h2>Buraco ${n}</h2><p class="stats"></p>
+        <label>Sua anotação<textarea maxlength="200" rows="4" placeholder="Ex.: sair pela esquerda; atrás do green é fora"></textarea></label>
+        <p class="error" role="alert"></p>
+        <button class="primary done">Pronto</button></dialog>
     </section>`;
 
   const svg = app.querySelector('svg')!, layer = svg.querySelector('g')!;
@@ -135,8 +160,33 @@ export function showMap(app: HTMLElement, n: number, round?: Round): void {
   });
   svg.addEventListener('pointerup', () => { if (grabbed && !moved) { target = undefined; draw(); } });
 
+  const memory = app.querySelector<HTMLButtonElement>('.memory')!, noteSheet = app.querySelector<HTMLDialogElement>('.note')!, note = noteSheet.querySelector('textarea')!;
+  let stats: ReturnType<typeof holeStats>;
+  const remember = () => {
+    const mine = allNotes()[n] ?? '', over = stats ? stats.average - hole.par : 0;
+    memory.innerHTML = stats || mine
+      ? `${stats ? `<b>Sua média ${decimal(stats.average)}</b>` : ''}${stats && mine ? ' · ' : ''}${esc(mine)}`
+      : '+ Anotação deste buraco';
+    noteSheet.querySelector('.stats')!.innerHTML = stats
+      ? `Sua média: <b>${decimal(stats.average)}</b> (${over > 0.05 ? '+' : over < -0.05 ? '−' : ''}${decimal(Math.abs(over))} do par) · melhor: <b>${stats.best}</b> · ${stats.count} ${stats.count === 1 ? 'rodada' : 'rodadas'}`
+      : 'Sua média aparece aqui depois da primeira rodada.';
+  };
+  remember();
+  allRounds().then((rounds) => { stats = holeStats(rounds, i, round?.people?.me || lastPeople().me, round?.id); remember(); }, () => { /* the map works without it */ });
+  memory.addEventListener('click', () => { note.value = allNotes()[n] ?? ''; noteSheet.showModal(); });
+  note.addEventListener('input', () => {
+    const error = noteSheet.querySelector('.error')!;
+    try { saveNote(n, note.value); error.textContent = ''; } catch { error.textContent = 'Não consegui salvar a anotação neste aparelho.'; }
+    remember();
+  });
+  noteSheet.querySelector('.done')!.addEventListener('click', () => noteSheet.close());
+  noteSheet.addEventListener('click', (event) => { if (event.target === noteSheet && event.clientY < noteSheet.getBoundingClientRect().top) noteSheet.close(); });
+
+  awake = true;
+  void keepAwake();
+
   if (round) {
-    const sheet = app.querySelector('dialog')!, open = app.querySelector('.open')!;
+    const sheet = app.querySelector<HTMLDialogElement>('.sheet:not(.note)')!, open = app.querySelector('.open')!;
     const score = () => {
       const s = round.scores[i];
       open.innerHTML = s === null ? 'Marcar<br>score' : `<b>${s}</b>`;

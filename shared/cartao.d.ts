@@ -1,15 +1,24 @@
 export type Score = number | 'X' | null;
-export interface People { me: string; meId?: string; marks: string; marker: string; markerId: string; email?: string }
+export interface People { me: string; meId?: string; marks: string; marker: string; markerId: string; third?: string; fourth?: string; email?: string }
 export interface Player { name: string; id: string }
-export interface Card { club: { id: string; name: string }; date: string; tee: string; par: number[]; mine: Score[]; theirs: Score[]; people: People }
+export interface Card { club: { id: string; name: string }; date: string; tee: string; par: number[]; si: number[]; handicap?: string; mine: Score[]; theirs: Score[][]; people: People }
+export const OTHERS: readonly ['marks', 'third', 'fourth'];
+export function othersOf(people: People | undefined, theirs: Score[][]): { k: number; name: string; scores: Score[] }[];
 export function esc(text: unknown): string;
 export function firstName(name: string | undefined): string;
-export function shape(score: Score, par: number): { kind: '' | 'under' | 'over'; times: number };
+export function shape(score: Score, par: number): { kind: '' | 'under' | 'over'; times: number; more: boolean };
+export interface CardRow { label: string; score?: boolean; values: (Score | undefined)[]; cells: (string | number)[]; adds: boolean }
+export function scoreRow(label: string, scores: Score[], par: number[]): CardRow;
+export function numberRow(label: string, values: (number | null)[], adds?: boolean): CardRow;
+export function paperCard(rows: CardRow[], hole: (i: number) => string): string;
 export function mark(score: Score, par: number): string;
 export function addCardStyle(): void;
 export function lastPeople(): Required<People>;
 export function rememberPeople(people: People): void;
 export function rename(people: People, key: 'me' | 'marks' | 'marker', name: string, players: Player[]): People;
+export function knownPlayers(): Player[];
+export function addPlayers(list: Player[]): void;
+export function sendFile(file: File): Promise<boolean>;
 export function suggest(players: Player[], taken: string[], typed?: string): Player[];
 export function peopleFields(people: People): string;
 export function wirePeople(root: HTMLElement, people: People, changed: (people: People, picked?: string) => void): void;

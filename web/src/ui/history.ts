@@ -1,7 +1,9 @@
 import club from '@course/club.json';
-import { addCardStyle, esc, firstName, lastPeople, mark, openFederation, peopleFields, rememberPeople, wirePeople, type People } from '../../../shared/cartao.js';
-import { allRounds, deleteRound, saveRound } from '../db';
-import { decimal, handicapText, newRound, parseHi, TEES, toCsv, totals, type Round, type Tee } from '../round';
+import { addCardStyle, addPlayers, esc, firstName, knownPlayers, lastPeople, numberRow, openFederation, othersOf, paperCard, peopleFields, rememberPeople, scoreRow, sendFile, wirePeople, type People } from '../../../shared/cartao.js';
+import { makeBackup, missing, readBackup } from '../backup';
+import { allRounds, deleteRound, restoreRounds, saveRound } from '../db';
+import { allNotes, saveNotes } from '../memory';
+import { decimal, handicapText, newRound, parseHi, TEES, theirScores, toCsv, totals, type Round, type Tee } from '../round';
 
 declare const __VERSION__: string; // when it was built, to tell an old copy on the phone
 export const today = (): string => new Date().toLocaleDateString('sv-SE'); // local YYYY-MM-DD
@@ -15,8 +17,23 @@ async function removeRound(round: Round): Promise<boolean> {
   return true;
 }
 
-export async function showHistory(app: HTMLElement): Promise<void> {
-  const rounds = await allRounds();
+const BACKUP = 'backup'; // when the last copy was made
+
+/** Reads a copy and adds what this phone does not have. Returns what to tell the person. */
+async function restore(file: File): Promise<string> {
+  const data = file.size < 5_000_000 ? readBackup(await file.text()) : null;
+  if (!data) return 'Este arquivo não é uma cópia de segurança deste app.';
+  const add = missing(await allRounds(), data.rounds), bad = data.refused ? ` ${data.refused} com defeito ${data.refused === 1 ? 'ficou' : 'ficaram'} de fora.` : '';
+  await restoreRounds(add);
+  saveNotes({ ...data.notes, ...allNotes() });
+  addPlayers(data.players);
+  const same = data.rounds.length - add.length;
+  return `${add.length === 1 ? '1 rodada restaurada' : `${add.length} rodadas restauradas`}${same ? `; ${same} já ${same === 1 ? 'estava' : 'estavam'} aqui` : ''}.${bad}`;
+}
+
+export async function showHistory(app: HTMLElement, message = ''): Promise<void> {
+  const rounds = await allRounds(), notes = allNotes();
+  const copied = localStorage.getItem(BACKUP) ?? '', unsaved = rounds.filter((r) => r.updatedAt > copied).length;
   const install = (window as { showInstall?(): void }).showInstall; // shared/instalar.html, only in the browser
   app.innerHTML = `
     <h1>${esc(club.short)} GPS</h1>
@@ -34,6 +51,11 @@ export async function showHistory(app: HTMLElement): Promise<void> {
       })
       .join('')}</ul>
     ${rounds.length ? '<p class="hint">Para apagar, deslize a rodada para a esquerda.</p><button id="csv">Exportar CSV</button>' : ''}
+    <section class="backup"><h2>Cópia de segurança</h2>
+      <p>${copied ? `Última: ${new Date(copied).toLocaleDateString('pt-BR')}. ` : ''}${unsaved ? `<b>${unsaved} ${unsaved === 1 ? 'rodada' : 'rodadas'} sem cópia.</b> ` : ''}Rodadas, anotações e jogadores ficam só neste aparelho. Mande a cópia para o seu e-mail ou Drive.</p>
+      ${rounds.length || Object.keys(notes).length ? '<button id="backup">Guardar cópia</button>' : ''}
+      <label class="button">Restaurar cópia<input id="restore" type="file" accept=".txt,.json,text/plain,application/json"></label>
+      <p id="backup-message" role="status">${message}</p></section>
     <p class="version">Versão de ${__VERSION__}</p>`;
 
   app.querySelector('#to-install')?.addEventListener('click', () => install?.());
@@ -43,6 +65,21 @@ export async function showHistory(app: HTMLElement): Promise<void> {
     if (await removeRound(round)) await showHistory(app);
     else button.parentElement!.scrollTo({ left: 0, behavior: 'smooth' });
   }));
+
+  app.querySelector('#backup')?.addEventListener('click', async () => {
+    const at = new Date().toISOString(); // .txt: phones do not let a site share .json
+    const file = new File([makeBackup({ rounds, notes, players: knownPlayers() })], `${club.id}-copia-${today()}.txt`, { type: 'text/plain' });
+    if (!(await sendFile(file))) return;
+    localStorage.setItem(BACKUP, at);
+    await showHistory(app, 'Cópia feita.');
+  });
+  app.querySelector<HTMLInputElement>('#restore')!.addEventListener('change', async (event) => {
+    const [file] = (event.target as HTMLInputElement).files ?? [];
+    if (!file) return;
+    const told = await restore(file).catch(() => 'Não consegui restaurar. Nada do que já estava aqui mudou.');
+    await showHistory(app, told);
+    app.querySelector('#backup-message')!.scrollIntoView({ block: 'center' });
+  });
 
   app.querySelector('#csv')?.addEventListener('click', () => {
     const link = document.createElement('a');
@@ -102,15 +139,17 @@ export async function showNewRound(app: HTMLElement): Promise<void> {
 
 /** Names, marker and sending. `done` redraws the screen that opened it. */
 export function openPlayers(round: Round, done: () => void): void {
-  const here = location.hash; // by the time it is saved, another page may be open
+  const t = totals(round), here = location.hash; // by the time it is saved, another page may be open
   let saving = Promise.resolve();
   openFederation({
     club,
     date: dateText(round.date),
     tee: TEES[round.tee].toLowerCase(),
     par: round.holes.map((h) => h.par),
+    si: round.holes.map((h) => h.si),
+    handicap: `Handicap Index ${handicapText(round.hi, decimal(round.hi))} · Course Handicap ${handicapText(t.ch, String(t.ch))}`,
     mine: round.scores,
-    theirs: round.other ?? round.holes.map(() => null),
+    theirs: theirScores(round),
     people: round.people ?? lastPeople(),
     save: (people) => { round.people = people; saving = saveRound(round); },
     done: () => void saving.then(() => { if (location.hash === here) done(); }, () => alert('Não consegui salvar os nomes. Tente de novo.')),
@@ -119,7 +158,8 @@ export function openPlayers(round: Round, done: () => void): void {
 
 export function showCard(app: HTMLElement, round: Round): void {
   const t = totals(round);
-  const next = round.scores.indexOf(null), marks = round.people?.marks;
+  const next = round.scores.indexOf(null), marks = round.people?.marks, others = othersOf(round.people, theirScores(round));
+  const par = round.holes.map((h) => h.par);
   addCardStyle();
   app.innerHTML = `
     <header class="links"><a class="back" href="#/">‹ Rodadas</a><a class="back" href="#/nova">Nova rodada</a></header>
@@ -136,19 +176,21 @@ export function showCard(app: HTMLElement, round: Round): void {
     ${next < 0 ? '' : `<p>Faltam ${18 - t.played} buracos. Ajustado e diferencial saem com os 18.</p>
     <a class="button primary" href="#/r/${round.id}/${next + 1}/mapa">Continuar no buraco ${next + 1}</a>`}
     <button id="federation" class="maps">Jogadores e envio do cartão</button>
-    <table>
-      <thead><tr><th>Buraco</th><th>Par</th><th>SI</th><th>Recebe</th><th>Golpes</th><th>Pts</th>${marks ? `<th>${esc(firstName(marks))}</th>` : ''}</tr></thead>
-      <tbody>${round.holes
-        .map((h, i) => {
-          const score = round.scores[i];
-          return `<tr><td><a href="#/r/${round.id}/${i + 1}" aria-label="Editar buraco ${i + 1}">${i + 1}</a></td>
-            <td>${h.par}</td><td>${h.si}</td><td>${t.strokes[i] || ''}</td><td>${score === null ? '—' : mark(score, h.par)}</td><td>${score === null ? '' : t.points[i]}</td>${marks ? `<td>${mark(round.other?.[i] ?? null, h.par)}</td>` : ''}</tr>`;
-        })
-        .join('')}</tbody>
-    </table>
-    ${marks ? `<p>${esc(marks)}: <b>${(round.other ?? []).reduce<number>((a, s) => a + (typeof s === 'number' ? s : 0), 0) || '—'}</b> golpes</p>` : ''}
+    ${paperCard([
+      numberRow('Par', par), numberRow('Índice', round.holes.map((h) => h.si), false), numberRow('Recebe', t.strokes.map((n) => n || null)),
+      scoreRow(round.people?.me ? firstName(round.people.me) : 'Você', round.scores, par),
+      numberRow('Pontos', round.scores.map((s, i) => (s === null ? null : t.points[i]))),
+      ...others.map((o) => scoreRow(firstName(o.name), o.scores, par)),
+    ], (i) => `<a href="#/r/${round.id}/${i + 1}" aria-label="Editar buraco ${i + 1}">${i + 1}</a>`)}
+    <p class="hint">Toque num buraco para corrigir. Com o celular deitado, os 18 aparecem lado a lado.</p>
+    ${others.map((o) => `<p>${esc(o.name)}: <b>${o.scores.reduce<number>((a, s) => a + (typeof s === 'number' ? s : 0), 0) || '—'}</b> golpes</p>`).join('')}
     ${round.scores.includes('X') ? '<p>X = bola levantada: 0 ponto, e conta como net double bogey no ajustado.</p>' : ''}
     <button id="delete" class="danger">Apagar rodada</button>`;
+
+  app.querySelector('.paper')!.addEventListener('click', (event) => {
+    const cell = (event.target as HTMLElement).closest<HTMLElement>('[data-hole]');
+    if (cell) location.hash = `#/r/${round.id}/${Number(cell.dataset.hole) + 1}`;
+  });
 
   app.querySelector('#federation')!.addEventListener('click', () => openPlayers(round, () => showCard(app, round)));
 

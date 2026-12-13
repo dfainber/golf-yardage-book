@@ -27,6 +27,7 @@ export interface Round {
   holes: { par: number; si: number; yards: number }[];
   scores: Gross[];
   other?: Gross[]; // the player I mark
+  more?: Gross[][]; // the third and the fourth
   people?: People;
   updatedAt: string;
 }
@@ -44,6 +45,14 @@ export const newRound = (date: string, tee: Tee, hi: number): Round => ({
   scores: course.holes.map(() => null),
   updatedAt: '',
 });
+
+/** Scores of the others, in the order of OTHERS. */
+export const theirScores = (r: Round): Gross[][] => [r.other, r.more?.[0], r.more?.[1]].map((list) => list ?? r.holes.map(() => null));
+export const setTheirs = (r: Round, k: number, i: number, value: Gross): void => {
+  const lists = theirScores(r);
+  lists[k][i] = value;
+  [r.other, ...r.more] = lists as [Gross[], ...Gross[][]];
+};
 
 export const totals = (r: Round) => {
   const ch = courseHandicap(r.hi, r.slope, r.rating, r.par);

@@ -46,11 +46,6 @@ nav .button { min-height: 72px; font-size: 24px; }
 .totals { display: flex; justify-content: space-between; gap: 8px; margin: 8px 0; }
 .totals dt { font-size: 14px; }
 .totals dd { margin: 0; font-size: 26px; font-weight: 700; }
-table { width: 100%; border-collapse: collapse; margin-top: 16px; text-align: center; font-variant-numeric: tabular-nums; }
-th { font-size: 14px; }
-td, th { border-bottom: 1px solid #d1d5db; }
-td .mark { vertical-align: middle; }
-td a { display: flex; align-items: center; justify-content: center; min-height: 48px; color: var(--green); font-weight: 700; }
 .maps { margin-top: 12px; }
 /* Map: read at arm's length, in the sun, with one thumb. Controls at the bottom, solid colours, no grey text. */
 .map { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; position: fixed; inset: 0; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; background: #cfdcae; }
@@ -60,7 +55,7 @@ td a { display: flex; align-items: center; justify-content: center; min-height: 
 .top { position: absolute; top: 12px; left: 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .top a { display: grid; place-items: center; height: 48px; padding: 0 16px 0 12px; border-radius: 24px; background: #fff; color: #000; font-size: 18px; font-weight: 700; text-decoration: none; box-shadow: 0 1px 4px #0006; }
 .top .full { width: 48px; min-height: 48px; padding: 0; border: 0; border-radius: 50%; background: #fff; color: #000; font-size: 24px; line-height: 1; box-shadow: 0 1px 4px #0006; }
-.clean .top a, .clean .bar, .clean .clear { display: none; }
+.clean .top a, .clean .bar, .clean .memory, .clean .clear { display: none; }
 .map .gps { margin: 6px -12px 0; padding: 4px 8px; border-top: 2px solid #000; font-size: 13px; font-weight: 700; line-height: 1.15; }
 .gps.live { background: #1d6fe0; color: #fff; }
 .gps.bad { background: #ffd43b; }
@@ -72,7 +67,7 @@ td a { display: flex; align-items: center; justify-content: center; min-height: 
 .green .mid dd { font-size: 46px; }
 .green div:last-child { padding-top: 5px; }
 .green div:last-child dd { margin: 0; }
-.clear { position: absolute; right: 12px; bottom: calc(92px + env(safe-area-inset-bottom)); width: auto; min-height: 48px; padding: 4px 16px; border: 0; border-radius: 24px; color: #000; box-shadow: 0 1px 4px #0006; }
+.clear { position: absolute; right: 12px; bottom: calc(136px + env(safe-area-inset-bottom)); width: auto; min-height: 48px; padding: 4px 16px; border: 0; border-radius: 24px; color: #000; box-shadow: 0 1px 4px #0006; }
 .clear[hidden] { display: none; }
 .halo { fill: none; stroke: #0f3d2e; }
 .play { fill: none; stroke: #fff; }
@@ -108,3 +103,20 @@ text.left { fill: #000; }
 #to-install { margin-bottom: 12px; }
 .links { display: flex; justify-content: space-between; }
 .version { margin-top: 24px; font-size: 14px; text-align: center; }
+.memory { display: block; min-height: 44px; padding: 8px 16px; border: 0; border-bottom: 1px solid #d1d5db; border-radius: 0; color: #000; font-size: 16px; font-weight: 500; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.note label { display: block; margin: 12px 0; font-weight: 600; }
+.note .stats { margin: 0; }
+textarea { display: block; width: 100%; margin-top: 4px; padding: 8px 12px; border: 2px solid var(--line); border-radius: 12px; font: inherit; background: #fff; color: #000; resize: none; -webkit-user-select: text; user-select: text; }
+.backup { margin-top: 32px; padding-top: 8px; border-top: 1px solid #d1d5db; }
+.backup h2 { margin: 8px 0 0; font-size: 20px; }
+.backup p { margin: 8px 0 12px; font-size: 16px; }
+.backup label { margin-top: 12px; position: relative; }
+.backup #restore { position: absolute; inset: 0; min-height: 0; height: 100%; opacity: 0; cursor: pointer; }
+.backup label:focus-within { outline: 4px solid #f59e0b; outline-offset: 2px; }
+/* three or four players: one line each, so that all of them fit under the map */
+.steppers.many { display: grid; grid-template-columns: 1fr 190px; gap: 6px 8px; align-items: center; }
+.steppers.many p { margin: 0; font-size: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.steppers.many .stepper { margin: 0; grid-template-columns: 60px 1fr 60px; gap: 4px; }
+.steppers.many .stepper button, .sheet .steppers.many .stepper button { min-height: 56px; padding: 0; font-size: 34px; }
+.steppers.many small { display: none; }
+@media (min-width: 640px) { #app:has(.paper) { max-width: 900px; } }

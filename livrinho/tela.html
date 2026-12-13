@@ -30,25 +30,27 @@ nav .go { flex: 0 0 48px; font-size: 36px; font-weight: 400; }
 #score { flex: 0 0 76px; margin: 8px 0 8px 8px; min-height: 40px; border-radius: 12px; background: #fdf9ea; color: #0f3d2e; font-size: 15px; }
 #score.done { font-size: 24px; font-weight: 700; }
 #card, #sheet { padding: 16px; color: #0f3d2e; }
-#card { max-height: 94dvh; overflow: auto; }
+#card { width: min(920px, 100vw - 8px); max-width: none; box-sizing: border-box; padding: 16px 8px; max-height: 94dvh; overflow: auto; }
+#card .halves { display: block; }
+#card .paper { display: flex; gap: 12px; }
+@media (min-width: 640px) { #totals { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; } }
 #sheet { margin-bottom: 0; width: min(440px, 100vw); max-width: none; border-radius: 20px 20px 0 0; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
 #card h2, #sheet h2 { margin: 0 0 8px; font-size: 20px; }
-#card .halves { grid-template-columns: 1fr 1fr; gap: 2px 12px; grid-auto-flow: column; grid-template-rows: repeat(11, auto); }
-#card .row { display: flex; align-items: center; min-height: 40px; white-space: nowrap; padding: 0 4px 0 10px; border: 1px solid #0f3d2e33; background: #fff; color: #0f3d2e; font-size: 18px; }
-#card .row small { flex: 1; text-align: left; padding-left: 8px; font-weight: 400; font-size: 14px; }
-#card .names { min-height: 0; border: 0; background: none; font-size: 12px; font-weight: 700; }
-#card .names span { width: 34px; overflow: hidden; text-align: center; }
-#card .row .mark { flex: none; }
-#card .sum { padding-left: 2px; border: 0; background: none; font-weight: 700; }
 #card .total { margin: 4px 0; display: flex; justify-content: space-between; align-items: baseline; font-size: 20px; }
-#card .total[hidden] { display: none; }
+#totals { display: block; }
+#steps { display: block; }
 #card .total b { font-size: 34px; }
 #sheet .step { grid-template-columns: 1fr 1fr 1fr; align-items: center; text-align: center; }
 #sheet .step button { min-height: 80px; font-size: 40px; }
 #sheet .who { margin: 8px 0 4px; font-weight: 700; }
 #sheet.both .step button { min-height: 64px; }
 #sheet.both output { font-size: 48px; }
-#sheet:not(.both) .who, #sheet:not(.both) .theirs, #sheet.both #to-marker { display: none; }
+#sheet.both #to-marker, #sheet.many #to-marker { display: none; }
+#sheet.many #steps { display: grid; grid-template-columns: 1fr 190px; gap: 6px 8px; align-items: center; }
+#sheet.many .who { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sheet.many .step { grid-template-columns: 60px 1fr 60px; gap: 4px; }
+#sheet.many .step button { min-height: 56px; font-size: 32px; }
+#sheet.many output { font-size: 34px; }
 #sheet #to-marker { width: 100%; margin-top: 12px; background: none; color: inherit; font-size: 16px; text-decoration: underline; }
 #card #to-fed { width: 100%; margin-top: 4px; font-size: 16px; background: #f07f1e; color: #000; }
 #sheet output { font-size: 64px; font-weight: 700; line-height: 1; }
@@ -84,8 +86,8 @@ dialog .wide { grid-column: span 3; font-size: 16px; }
 <button id="close" aria-label="Sair da tela cheia">✕</button>
 <p id="hint" role="status" hidden>Toque na página para ver o score e os botões</p>
 <dialog id="menu-dialog" aria-label="Ir para"><div></div></dialog>
-<dialog id="card" aria-label="Cartão"><h2>Cartão</h2><div class="halves"></div><p class="total"></p><p class="total theirs" hidden></p><button id="to-fed">Jogadores e envio do cartão</button><div class="two"><button class="plain" id="wipe">Apagar cartão</button><button data-close>Fechar</button></div></dialog>
-<dialog id="sheet" aria-label="Score do buraco"><h2></h2><p class="who">Você</p><div class="step"><button data-step="-1" aria-label="Uma a menos">−</button><output aria-live="polite"></output><button data-step="1" aria-label="Uma a mais">+</button></div><p class="who" id="their-name"></p><div class="step theirs"><button data-step="-1" data-other aria-label="Uma a menos para quem você marca">−</button><output aria-live="polite"></output><button data-step="1" data-other aria-label="Uma a mais para quem você marca">+</button></div><button id="to-marker">Marcar também o score de outro jogador</button><div class="two"><button class="plain" id="to-card">Ver cartão</button><button data-close>Fechar</button></div></dialog>
+<dialog id="card" aria-label="Cartão"><h2>Cartão</h2><div class="halves"></div><div id="totals"></div><button id="to-fed">Jogadores e envio do cartão</button><div class="two"><button class="plain" id="wipe">Apagar cartão</button><button data-close>Fechar</button></div></dialog>
+<dialog id="sheet" aria-label="Score do buraco"><h2></h2><div id="steps"></div><button id="to-marker">Marcar também o score de outro jogador</button><div class="two"><button class="plain" id="to-card">Ver cartão</button><button data-close>Fechar</button></div></dialog>
 <script>
 {{CARTAO}}
 addCardStyle();
@@ -95,10 +97,10 @@ const kept = () => { try { return localStorage.getItem('hole'); } catch { return
 let at = clamp(Number(location.hash.slice(1) || kept()) || 0);
 
 // The score card: strokes only, kept on this phone. Net and points are the other app's job.
-const PAR = {{PAR}};
+const PAR = {{PAR}}, SI = {{SI}};
 const stored = (key, empty) => { try { return JSON.parse(localStorage.getItem(key)) ?? empty; } catch { return empty; } };
 const eighteen = (list) => Array.from({ length: 18 }, (_, i) => (Number.isInteger(list?.[i]) && list[i] > 0 && list[i] < 20 ? list[i] : 0));
-const strokes = eighteen(stored('card')), other = eighteen(stored('card-other')); // mine, and the player I mark
+const KEPT = ['card', 'card-other', 'card-third', 'card-fourth'], lists = KEPT.map((key) => eighteen(stored(key))), [strokes] = lists; // mine first, then in the order of OTHERS
 let people = { ...lastPeople(), ...stored('card-people', {}) }, day = stored('card-day', ''), editing = 0;
 const today = () => new Date().toLocaleDateString('pt-BR');
 const hole = () => (at >= 2 && at <= 19 ? at - 2 : -1); // spreads: cover, how to read, 18 holes, back
@@ -108,41 +110,40 @@ const versus = (list) => { // only the holes already played
   return d > 0 ? `+${d}` : d < 0 ? `−${-d}` : 'par';
 };
 const paint = () => {
-  const h = hole(), n = h < 0 ? 0 : strokes[h], both = !!people.marks;
+  const h = hole(), n = h < 0 ? 0 : strokes[h], others = othersOf(people, lists.slice(1)).map((o) => ({ ...o, k: o.k + 1 })), both = others.length > 0;
   $('#score').textContent = h < 0 ? 'Cartão' : n || 'Score';
   $('#score').classList.toggle('done', n > 0);
   $('#score').setAttribute('aria-label', h < 0 ? 'Abrir o cartão' : n ? `Score do buraco ${h + 1}: ${n}` : `Marcar o score do buraco ${h + 1}`);
-  $('#sheet').classList.toggle('both', both);
+  const players = [{ k: 0, name: both ? people.me || 'Você' : '', scores: strokes }, ...others];
   $('#sheet h2').textContent = `Buraco ${editing + 1} · par ${PAR[editing]}`;
-  $('#their-name').textContent = people.marks;
-  [strokes, other].forEach((list, k) => { document.querySelectorAll('#sheet output')[k].textContent = list[editing] || '–'; });
-  const names = `<div class="row names"><small></small><span>${both ? 'Você' : ''}</span>${both ? `<span>${esc(firstName(people.marks))}</span>` : ''}</div>`;
-  const row = (i) => `<button class="row" data-hole="${i}" aria-label="Buraco ${i + 1}, par ${PAR[i]}, ${strokes[i] ? `score ${strokes[i]}` : 'sem score'}${both ? `, ${esc(people.marks)} ${other[i] || 'sem score'}` : ''}">${i + 1}<small>${both ? 'p' : 'par '}${PAR[i]}</small>${mark(strokes[i], PAR[i])}${both ? mark(other[i], PAR[i]) : ''}</button>`;
-  const half = (name, from) => names + [...Array(9).keys()].map((i) => row(from + i)).join('') + `<div class="row sum">${name}<small>${both ? '' : `par ${add(PAR, from, from + 9)}`}</small><span class="mark">${add(strokes, from, from + 9) || '–'}</span>${both ? `<span class="mark">${add(other, from, from + 9) || '–'}</span>` : ''}</div>`;
-  $('#card .halves').innerHTML = half('Ida', 0) + half('Volta', 9);
-  const total = (who, list) => { const played = list.filter(Boolean).length; return `<span>${who}${played === 18 ? 'Total' : `${played} de 18 buracos`}</span><span><b>${add(list, 0, 18) || '–'}</b> ${played ? `(${versus(list)})` : ''}</span>`; };
-  $('#card .total').innerHTML = total(both ? 'Você: ' : '', strokes);
-  $('#card .total.theirs').hidden = !both;
-  $('#card .total.theirs').innerHTML = total(`${esc(firstName(people.marks))}: `, other);
+  $('#sheet').className = both ? (players.length > 2 ? 'many' : 'both') : '';
+  const { who, step } = document.activeElement?.dataset ?? {};
+  $('#steps').innerHTML = players.map((p) => `${both ? `<p class="who">${esc(p.name)}</p>` : ''}<div class="step"><button data-step="-1" data-who="${p.k}" aria-label="${esc(p.name)} uma a menos">−</button><output aria-live="polite">${p.scores[editing] || '–'}</output><button data-step="1" data-who="${p.k}" aria-label="${esc(p.name)} uma a mais">+</button></div>`).join('');
+  if (step) $(`#steps [data-who="${who}"][data-step="${step}"]`)?.focus(); // the redraw dropped the focus
+  const cells = (f) => players.map(f).join(''), first = (p) => (p.k ? esc(firstName(p.name)) : 'Você');
+  $('#card .halves').innerHTML = paperCard([numberRow('Par', PAR), numberRow('Índice', SI, false), ...players.map((p) => scoreRow(both ? first(p) : 'Score', p.scores, PAR))],
+    (i) => `<button data-hole="${i}" aria-label="Buraco ${i + 1}, par ${PAR[i]}${cells((p) => `, ${both ? first(p) : 'score'} ${p.scores[i] || 'sem score'}`)}">${i + 1}</button>`);
+  $('#totals').innerHTML = cells((p) => { const played = p.scores.filter(Boolean).length; return `<p class="total"><span>${both ? `${first(p)}: ` : ''}${played === 18 ? 'Total' : `${played} de 18 buracos`}</span><span><b>${add(p.scores, 0, 18) || '–'}</b> ${played ? `(${versus(p.scores)})` : ''}</span></p>`; });
 };
 const openCard = () => { $('#wipe').textContent = 'Apagar cartão'; paint(); $('#card').showModal(); };
 const openSheet = (h) => { editing = h; paint(); $('#sheet').showModal(); };
-const keep = () => { try { for (const [key, value] of Object.entries({ card: strokes, 'card-other': other, 'card-people': people, 'card-day': day })) localStorage.setItem(key, JSON.stringify(value)); } catch { /* no storage: only while open */ } paint(); };
-const federation = () => openFederation({ club: {{CLUB}}, date: day || today(), tee: '{{TEE}}', par: PAR, mine: strokes, theirs: other, people, save: (names) => { people = names; keep(); }, done: paint });
+const keep = () => { try { for (const [key, value] of [...KEPT.map((key, k) => [key, lists[k]]), ['card-people', people], ['card-day', day]]) localStorage.setItem(key, JSON.stringify(value)); } catch { /* no storage: only while open */ } paint(); };
+const federation = () => openFederation({ club: {{CLUB}}, date: day || today(), tee: '{{TEE}}', par: PAR, si: SI, mine: strokes, theirs: lists.slice(1), people, save: (names) => { people = names; keep(); }, done: paint });
 $('#score').addEventListener('click', () => (hole() < 0 ? openCard() : openSheet(hole())));
 $('#to-card').addEventListener('click', () => { $('#sheet').close(); openCard(); });
 $('#to-fed').addEventListener('click', federation);
 $('#to-marker').addEventListener('click', () => { federation(); $('#fed [name=marks]').focus(); });
 $('#card .halves').addEventListener('click', (e) => { const b = e.target.closest('[data-hole]'); if (b) openSheet(Number(b.dataset.hole)); });
-document.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => {
-  const list = 'other' in b.dataset ? other : strokes, now = list[editing];
+$('#steps').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-step]'); if (!b) return;
+  const list = lists[b.dataset.who], now = list[editing];
   list[editing] = now ? Math.min(19, now + Number(b.dataset.step)) : PAR[editing]; // the first tap writes the par; below 1 clears
   day ||= today();
   keep();
-}));
+});
 $('#wipe').addEventListener('click', (e) => {
   if (e.target.textContent !== 'Apagar mesmo?') { e.target.textContent = 'Apagar mesmo?'; return; }
-  strokes.fill(0); other.fill(0); day = ''; e.target.textContent = 'Apagar cartão'; keep();
+  lists.forEach((list) => list.fill(0)); day = ''; e.target.textContent = 'Apagar cartão'; keep();
 });
 
 const wide = () => matchMedia('(min-aspect-ratio: 1/1)').matches;

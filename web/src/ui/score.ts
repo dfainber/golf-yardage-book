@@ -1,6 +1,6 @@
-import { esc } from '../../../shared/cartao.js';
+import { esc, othersOf } from '../../../shared/cartao.js';
 import { saveRound } from '../db';
-import { totals, type Round } from '../round';
+import { setTheirs, theirScores, totals, type Round } from '../round';
 import type { Gross } from '../whs';
 import { openPlayers } from './history';
 
@@ -10,16 +10,20 @@ const receives = (strokes: number): string => {
   return `Você ${strokes > 0 ? 'recebe' : 'devolve'} ${n} ${n === 1 ? 'golpe' : 'golpes'}`;
 };
 
-/** The − score + rows, mine and, when I mark somebody, theirs. Shared by the score and the map screens. */
+/** The − score + rows: mine and one for each of the others. Shared by the score and the map screens. */
 export function steppers(round: Round, i: number): string {
-  if (!round.people?.marks) return `<div class="steppers">${stepper(round, i)}<button class="add-player">+ Marcar também outro jogador</button></div>`;
-  const { par } = round.holes[i], score = round.other?.[i] ?? null, name = esc(round.people.marks);
-  return `<div class="steppers two"><p>${esc(round.people.me || 'Você')}</p>${stepper(round, i)}<p>${name}</p>
+  const others = othersOf(round.people, theirScores(round));
+  if (!others.length) return `<div class="steppers">${stepper(round, i)}<button class="add-player">+ Marcar também outro jogador</button></div>`;
+  const { par } = round.holes[i];
+  return `<div class="steppers ${others.length > 1 ? 'many' : 'two'}"><p>${esc(round.people!.me || 'Você')}</p>${stepper(round, i)}${others.map((o) => {
+    const score = o.scores[i], name = esc(o.name);
+    return `<p>${name}</p>
     <div class="stepper">
-      <button data-do="minus" data-who="other" aria-label="${name}: menos um golpe">−</button>
-      <button data-do="par" data-who="other" class="score" aria-live="polite" aria-label="${name}: ${score === null ? `sem score. Toque para marcar o par, ${par}` : `${score} golpes`}">${score ?? '–'}${score === null ? '<small>toque = par</small>' : ''}</button>
-      <button data-do="plus" data-who="other" aria-label="${name}: mais um golpe">+</button>
-    </div></div>`;
+      <button data-do="minus" data-who="${o.k}" aria-label="${name}: menos um golpe">−</button>
+      <button data-do="par" data-who="${o.k}" class="score" aria-live="polite" aria-label="${name}: ${score === null ? `sem score. Toque para marcar o par, ${par}` : `${score} golpes`}">${score ?? '–'}${score === null ? '<small>toque = par</small>' : ''}</button>
+      <button data-do="plus" data-who="${o.k}" aria-label="${name}: mais um golpe">+</button>
+    </div>`;
+  }).join('')}</div>`;
 }
 
 function stepper(round: Round, i: number): string {
@@ -38,12 +42,12 @@ export function wireScore(root: HTMLElement, round: Round, i: number, redraw: ()
     document.querySelector<HTMLElement>('#fed [name=marks]')?.focus();
   });
   const { par } = round.holes[i];
-  const set = async (value: Gross, action: string, other: boolean) => {
-    if (other) (round.other ??= round.holes.map(() => null))[i] = value;
+  const set = async (value: Gross, action: string, who?: string) => {
+    if (who) setTheirs(round, Number(who), i, value);
     else round.scores[i] = value;
     const saving = saveRound(round);
     redraw();
-    root.querySelector<HTMLElement>(`[data-do="${action}"]${other ? '[data-who]' : ':not([data-who])'}`)?.focus(); // the redraw dropped the focus
+    root.querySelector<HTMLElement>(`[data-do="${action}"]${who ? `[data-who="${who}"]` : ':not([data-who])'}`)?.focus(); // the redraw dropped the focus
     try {
       await saving;
     } catch {
@@ -61,8 +65,8 @@ export function wireScore(root: HTMLElement, round: Round, i: number, redraw: ()
   });
   root.querySelectorAll<HTMLElement>('[data-do]').forEach((button) =>
     button.addEventListener('click', () => {
-      const other = !!button.dataset.who, action = button.dataset.do!;
-      void set(actions(other ? round.other?.[i] ?? null : round.scores[i])[action](), action, other);
+      const { who } = button.dataset, action = button.dataset.do!;
+      void set(actions(who ? theirScores(round)[Number(who)][i] : round.scores[i])[action](), action, who);
     }),
   );
 }

@@ -31,7 +31,7 @@ def main(tee="branco"):
     body = "".join(f'<section data-name="{n}"{" class=dark" if len(p) == 1 else ""}>' + "".join(f'<img alt="{a}" decoding="async" src="data:image/webp;base64,{src[i]}">' for i, a in zip(p, alt)) + "</section>" for n, p, alt in spreads)
     pic = icon(book[0]); here = Path(__file__).parent; png = io.BytesIO(); pic.resize((180, 180), Image.LANCZOS).save(png, "png")
     pic.save(here / "livro.ico", sizes=[(n, n) for n in (16, 32, 48, 64, 128, 256)])
-    page = HTML.replace("{{CARTAO}}", (here.parent / "shared/cartao.js").read_text("utf-8").replace("\nexport ", "\n")).replace("{{TEE}}", tee).replace("{{CLUB}}", json.dumps({k: CLUB[k] for k in ("id", "name")}, ensure_ascii=False)).replace("{{PAR}}", json.dumps([h["par"] for h in CARD.values()])).replace("{{PAGES}}", body); uri = f"data:image/png;base64,{base64.b64encode(png.getvalue()).decode()}"
+    page = HTML.replace("{{CARTAO}}", (here.parent / "shared/cartao.js").read_text("utf-8").replace("\nexport ", "\n")).replace("{{TEE}}", tee).replace("{{CLUB}}", json.dumps({k: CLUB[k] for k in ("id", "name")}, ensure_ascii=False)).replace("{{PAR}}", json.dumps([h["par"] for h in CARD.values()])).replace("{{SI}}", json.dumps([h["si"] for h in CARD.values()])).replace("{{PAGES}}", body); uri = f"data:image/png;base64,{base64.b64encode(png.getvalue()).decode()}"
     out = down / f"{name}-tela.html"; out.write_text(page.replace("{{HEAD}}", f'<link rel="icon" href="{uri}">').replace("{{INSTALL}}", ""), "utf-8"); print(out, out.stat().st_size // 2 ** 20, "MB")
     # the same page as an installable app: home-screen icon on iPhone and Android, works offline
     app = here / "app-livro" / tee; app.mkdir(parents=True, exist_ok=True); (app / "icon-180.png").write_bytes(png.getvalue())

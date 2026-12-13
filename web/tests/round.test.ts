@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import realRound from './real-round.json'; // out of data/: whatever is there ends up in the public bundle
-import { handicapText, newRound, parseHi, toCsv, totals, type Round } from '../src/round';
+import { handicapText, newRound, parseHi, setTheirs, theirScores, toCsv, totals, type Round } from '../src/round';
 import type { Gross } from '../src/whs';
 
 const played = (scores: Gross[]): Round => ({ ...newRound('2020-09-27', 'white', 10), scores: [...scores] });
@@ -37,4 +37,12 @@ it('CSV opens in Brazilian Excel: BOM, semicolons, decimal comma', () => {
   expect(header.startsWith('﻿data;tee;hi')).toBe(true);
   expect(row).toMatch(/^2020-09-27;Branco;10,0;71,0;134;10;9;76;67;\d+;76;4,2;6;5;2;/);
   expect(row.split(';')).toHaveLength(header.split(';').length);
+});
+
+it('each of the others has a list of their own', () => {
+  const r = newRound('2026-01-01', 'white', 10);
+  setTheirs(r, 2, 0, 7);
+  setTheirs(r, 0, 0, 4);
+  expect(theirScores(r).map((list) => list[0])).toEqual([4, null, 7]);
+  expect(theirScores(r).every((list) => list.length === 18)).toBe(true);
 });

@@ -20,7 +20,7 @@ const css = `
 .paper .mark { width: 25px; height: 25px; border-width: 1.5px; font-size: 16px; vertical-align: middle; }
 .paper .mark.more::after { top: -8px; right: -5px; width: 12px; height: 12px; font-size: 12px; line-height: 11px; }
 @media (min-width: 640px) { .paper { flex-direction: row; gap: 8px; } .paper th:first-child { width: 64px; font-size: 12px; } }
-#fed { width: min(460px, 94vw); max-height: 94dvh; overflow: auto; box-sizing: border-box; margin: auto; padding: 16px; border: 0; border-radius: 20px; background: #fdf9ea; color: #0f3d2e; font: 500 16px/1.35 system-ui, sans-serif; }
+#fed { width: min(460px, 94vw); max-height: 94dvh; overflow: auto; scroll-padding-bottom: 72px; box-sizing: border-box; margin: auto; padding: 16px; border: 0; border-radius: 20px; background: #fdf9ea; color: #0f3d2e; font: 500 16px/1.35 system-ui, sans-serif; }
 #fed::backdrop { background: #0009; }
 #fed h2 { margin: 0 0 8px; font-size: 20px; outline: none; }
 #fed h2 + p, #fed p { margin: 8px 0; }
@@ -46,7 +46,7 @@ const css = `
 .people .chips, #fed .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .people .chips button, #fed .chips button { width: auto; min-height: 44px; margin: 0; padding: 4px 14px; border-width: 1px; border-radius: 22px; font-size: 15px; }
 .people summary { min-height: 32px; font-size: 14px; text-decoration: underline; cursor: pointer; }
-#fed .shut { background: #0f3d2e; color: #fdf9ea; }`;
+#fed .shut { position: sticky; bottom: -8px; background: #0f3d2e; color: #fdf9ea; box-shadow: 0 0 0 8px #fdf9ea; }`;
 
 /** Names come from people: never straight into HTML. */
 export const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

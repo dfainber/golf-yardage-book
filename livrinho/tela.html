@@ -58,6 +58,13 @@ nav .go { flex: 0 0 48px; font-size: 36px; font-weight: 400; }
 .two { grid-template-columns: 1fr 1fr !important; margin-top: 12px; }
 dialog .two button { font-size: 16px; }
 dialog .two .plain { background: none; border: 2px solid #0f3d2e; color: #0f3d2e; }
+/* always in sight, whatever the size of the card; one row when the phone is on its side */
+#card .acts { display: block; position: sticky; bottom: -16px; margin: 4px 0 -16px; padding: 4px 0 12px; background: #fdf9ea; }
+@media (max-height: 500px) {
+  #card .acts { display: flex; gap: 6px; padding: 6px 0 8px; }
+  #card .acts .two { display: contents; }
+  #card .acts button, #card .acts #to-send { flex: 1 1 0; width: auto; min-height: 44px; margin: 0; padding: 0 6px; font-size: 15px; white-space: nowrap; }
+}
 /* clean view: nothing but the page and a way out */
 .clean nav { display: none; }
 #close { position: fixed; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); width: 48px; min-height: 48px; border-radius: 50%; background: #0f3d2ecc; font-size: 20px; }
@@ -75,6 +82,13 @@ dialog button[aria-current] { background: #f07f1e; color: #000; }
 #menu-dialog .course .now circle { stroke: #0f3d2e; }
 #menu-dialog div { margin-top: 8px; }
 dialog .wide { grid-column: span 3; font-size: 16px; }
+@media (max-height: 500px) { /* the phone on its side: players two by two, buttons beside the map */
+  #sheet.many { width: min(780px, 100vw); }
+  #sheet.many #steps { grid-template-columns: 1fr 180px 1fr 180px; column-gap: 16px; }
+  #menu-dialog[open] { display: flex; gap: 8px; width: max-content; max-width: 98vw; }
+  #menu-dialog figure, #menu-dialog .course { width: auto; height: calc(96dvh - 20px); }
+  #menu-dialog div { width: 170px; margin: 0; align-content: center; }
+}
 @media (min-aspect-ratio: 1/1) { /* wide screen: both pages side by side, like the open book */
   section { display: flex; justify-content: center; overflow: hidden; }
   img { width: auto; max-width: 50%; }
@@ -92,7 +106,7 @@ dialog .wide { grid-column: span 3; font-size: 16px; }
 <button id="close" aria-label="Sair da tela cheia">✕</button>
 <p id="hint" role="status" hidden>Toque na página para ver o score e os botões</p>
 <dialog id="menu-dialog" aria-label="Ir para"><figure></figure><div></div></dialog>
-<dialog id="card" aria-label="Cartão"><h2>Cartão</h2><div class="halves"></div><div id="totals"></div><button id="to-send">Enviar o cartão</button><div class="two"><button class="plain" id="to-players">Jogadores</button><button class="plain" id="to-fed">Federação</button></div><div class="two"><button class="plain" id="wipe">Apagar cartão</button><button data-close>Fechar</button></div></dialog>
+<dialog id="card" aria-label="Cartão"><h2>Cartão</h2><div class="halves"></div><div id="totals"></div><div class="acts"><button id="to-send">Enviar o cartão</button><div class="two"><button class="plain" id="to-players">Jogadores</button><button class="plain" id="to-fed">Federação</button></div><div class="two"><button class="plain" id="wipe">Apagar cartão</button><button data-close>Fechar</button></div></div></dialog>
 <dialog id="sheet" aria-label="Score do buraco"><h2></h2><div id="steps"></div><button id="to-marker">Marcar também o score de outro jogador</button><div class="two"><button class="plain" id="to-card">Ver cartão</button><button data-close>Fechar</button></div></dialog>
 <script>
 {{CARTAO}}

@@ -173,10 +173,10 @@ export function showCard(app: HTMLElement, round: Round): void {
       <div><dt>Ajustado</dt><dd>${dash(t.ags)}</dd></div>
       <div><dt>Diferencial</dt><dd>${dash(decimal(t.differential))}</dd></div>
     </dl>
-    ${next < 0 ? '' : `<p>${t.played === 17 ? 'Falta 1 buraco' : `Faltam ${18 - t.played} buracos`}. Ajustado e diferencial saem com os 18.</p>
-    <a class="button primary" href="#/r/${round.id}/${next + 1}/mapa">Continuar no buraco ${next + 1}</a>`}
+    ${next < 0 ? '' : `<p>${t.played === 17 ? 'Falta 1 buraco' : `Faltam ${18 - t.played} buracos`}. Ajustado e diferencial saem com os 18.</p>`}
+    <div class="acts">${next < 0 ? '' : `<a class="button primary" href="#/r/${round.id}/${next + 1}/mapa">Continuar no buraco ${next + 1}</a>`}
     <button id="send" class="maps">Enviar o cartão</button>
-    <div class="pair maps"><button id="players">Jogadores</button><button id="federation">Federação</button></div>
+    <div class="pair maps"><button id="players">Jogadores</button><button id="federation">Federação</button></div></div>
     ${paperCard([
       numberRow('Par', par), numberRow('Índice', round.holes.map((h) => h.si), false), numberRow('Recebe', t.strokes.map((n) => n || null)),
       scoreRow(round.people?.me ? firstName(round.people.me) : 'Você', round.scores, par),

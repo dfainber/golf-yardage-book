@@ -292,11 +292,12 @@ export function openSend({ people, save, done, ...rest }) {
   const others = othersOf(now, rest.theirs), left = holesLeft(rest.mine);
   const $ = openSheetOf('Enviar o cartão', `${left ? `<p><b>${left}</b> no seu score.</p>` : ''}${now.me ? '' : '<p>O cartão vai sem o seu nome. Para pôr, feche e toque em <b>Jogadores</b>.</p>'}
     <label class="whose" ${others.length ? '' : 'hidden'}>De quem<select name="whose"><option value="all">Todos os jogadores</option><option value="me">${now.me ? `Só ${esc(now.me)}` : 'Só o meu'}</option>${others.map((o) => `<option value="${OTHERS[o.k]}">Só ${esc(o.name)}</option>`).join('')}</select></label>
+    ${rest.club.email ? `<a class="go-fed mail club">Enviar para o clube</a><p>Abre o seu e-mail com o cartão escrito, para ${esc(rest.club.email)}. Confira e toque em enviar.</p><hr>` : ''}
     <button class="send" type="button">Enviar em imagem</button><p>WhatsApp, e-mail ou outro app do celular.</p><hr>
-    <label>E-mail de quem recebe (fica guardado)<input name="email" type="email" inputmode="email" autocomplete="off" maxlength="80" value="${esc(now.email)}"></label>
-    <a class="go-fed mail">Escrever e-mail com o score</a><p>Abre o seu e-mail com tudo escrito. Confira e toque em enviar.</p>`, () => { rememberPeople(now); done(); });
+    <label>E-mail de outra pessoa (fica guardado)<input name="email" type="email" inputmode="email" autocomplete="off" maxlength="80" value="${esc(now.email)}"></label>
+    <a class="go-fed mail">Escrever e-mail com o score</a>`, () => { rememberPeople(now); done(); });
   const chosen = () => cardOf({ ...rest, people: now }, $('[name=whose]').value);
-  const write = () => { const card = chosen(), { me } = card.people; $('.mail').href = `mailto:${encodeURIComponent(now.email)}?subject=${encodeURIComponent(`Cartão ${card.club.name} ${card.date}${me ? ` - ${me}` : ''}`)}&body=${encodeURIComponent(cardText(card).replace(/\n/g, '\r\n'))}`; };
+  const write = () => { const card = chosen(), { me } = card.people, mail = (to) => `mailto:${encodeURIComponent(to).replace('%40', '@')}?subject=${encodeURIComponent(`Cartão ${card.club.name} ${card.date}${me ? ` - ${me}` : ''}`)}&body=${encodeURIComponent(cardText(card).replace(/\n/g, '\r\n'))}`; $('.mail:not(.club)').href = mail(now.email); if (rest.club.email) $('.club').href = mail(rest.club.email); };
   write();
   $('[name=whose]').addEventListener('change', write);
   $('[name=email]').addEventListener('input', (e) => { now = { ...now, email: e.target.value.trim() }; write(); save(now); });

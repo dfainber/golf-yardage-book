@@ -40,7 +40,8 @@
 </div>
 <script>
 {
-  const el = (id) => document.getElementById(id), ua = navigator.userAgent, browser = matchMedia('(display-mode: browser)').matches && !navigator.standalone;
+  const el = (id) => document.getElementById(id), ua = navigator.userAgent, inside = /[?&]clube\b/.test(location.search) || /; wv\)/.test(navigator.userAgent); // opened by the club's app: nothing to install
+  const browser = !inside && matchMedia('(display-mode: browser)').matches && !navigator.standalone;
   const ios = /iPhone|iPad|iPod/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
   const otherBrowser = android && (!!navigator.brave || /SamsungBrowser|EdgA|OPR|Firefox/.test(ua));
   const testing = location.pathname.startsWith('/teste');

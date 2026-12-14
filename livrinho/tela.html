@@ -272,7 +272,11 @@ const extra = (label, action) => { const b = document.createElement('button'); b
 extra('Cartão', () => openCard());
 extra('Tela cheia', () => clean(true));
 // Past rounds are kept by the other app, at the same address with another first name.
-if (location.host.startsWith('yardagebook.')) { extra('Rodadas anteriores, no GPS', () => open(`${location.origin.replace('yardagebook.', 'golf.')}/?rodadas#/`, '_blank')); grid.lastElementChild.style.gridColumn = '1 / -1'; }
+if (location.host.startsWith('yardagebook.')) {
+  const gps = (label, at) => { extra(label, () => open(`${location.origin.replace('yardagebook.', 'golf.')}/?rodadas#/${at}`, '_blank')); grid.lastElementChild.style.gridColumn = '1 / -1'; };
+  gps('Rodadas anteriores, no GPS', '');
+  fetch('/cartao').then((r) => { if (r.status === 204) gps('Ler cartão de papel, por foto', 'papel'); }, () => {}); // only where the server can read it
+}
 if (navigator.serviceWorker) { const line = document.createElement('p'); line.className = 'saved wide'; line.setAttribute('role', 'status'); grid.append(line); $('#where').addEventListener('click', () => void offline(line, ['/'])); }
 
 // A tap on the page hides everything, the browser's own bars too where it lets us (not on the iPhone: there, only from the icon).

@@ -8,11 +8,11 @@ export interface ReadCard { number: string | null; scorer: string | null; date: 
 export const canRead = async (): Promise<boolean> => (await fetch('/cartao').catch(() => undefined))?.status === 204;
 
 const whole = (x: unknown, max: number): number | null => (Number.isInteger(x) && (x as number) >= 1 && (x as number) <= max ? (x as number) : null);
-/** Only sane values get in; a list that has not 18 holes cannot be placed, so it comes empty. */
+/** Only sane values get in, and nobody writes more than 12 on a hole; a list that has not 18 holes cannot be placed, so it comes empty. */
 export function tidy(data: unknown): ReadCard {
   const card = (data ?? {}) as Partial<ReadCard>, text = (x: unknown) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, 40) : null);
   const players = (Array.isArray(card.players) ? card.players : []).slice(0, 4).map((p): ReadPlayer => {
-    const holes = Array.isArray(p?.holes) && p.holes.length === 18 ? p.holes.map((n) => (typeof n === 'string' ? cell(n) ?? null : whole(n, 19))) : Array<null>(18).fill(null);
+    const holes = Array.isArray(p?.holes) && p.holes.length === 18 ? p.holes.map((n) => (typeof n === 'string' ? cell(n) ?? null : whole(n, 12))) : Array<null>(18).fill(null);
     return { name: text(p?.name), holes, out: whole(p?.out, 171), in_: whole(p?.in_, 171), total: whole(p?.total, 342), doubt: (Array.isArray(p?.doubt) ? p.doubt : []).filter((n) => whole(n, 18)) };
   });
   return { number: text(card.number), scorer: text(card.scorer), date: text(card.date), tee: text(card.tee), players };
@@ -33,6 +33,9 @@ export const cell = (text: string): Gross | undefined => {
   const t = text.trim().toUpperCase();
   return t === '' ? null : t === 'X' || t === 'LP' ? 'X' : /^([1-9]|1\d)$/.test(t) ? Number(t) : undefined;
 };
+
+/** Out of the usual 3 to 7: likely a misread digit, so it is shown to be checked. */
+export const unusual = (n: Gross): boolean => typeof n === 'number' && (n < 3 || n > 7);
 
 export interface Check { good: boolean; text: string }
 /** Nine holes, or all of them, against the total written on the card. */

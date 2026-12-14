@@ -1,7 +1,7 @@
 import course from '@course/card.json';
 import { esc, knownPlayers, type People } from '../../../shared/cartao.js';
 import { allRounds, saveRound } from '../db';
-import { cardDate, cell, check, keepPhoto, tidy, type ReadCard, type ReadPlayer } from '../paper';
+import { cardDate, cell, check, keepPhoto, tidy, unusual, type ReadCard, type ReadPlayer } from '../paper';
 import { BASE, decimal, handicapText, newRound, parseHi, setTheirs, TEES, type Tee } from '../round';
 import { today } from './history';
 
@@ -60,11 +60,11 @@ async function review(app: HTMLElement, photo: Blob, card: ReadCard): Promise<vo
   const date = cardDate(card.date, today()), year = /\d\D+\d+\D+\d/.test(card.date ?? '');
   const nine = (p: ReadPlayer, from: number) => `<div class="nine">${p.holes.slice(from, from + 9).map((n, k) => {
     const i = from + k;
-    return `<label>${i + 1}<input data-hole="${i}" class="${n === null || p.doubt.includes(i + 1) ? 'doubt' : ''}" value="${n ?? ''}" inputmode="numeric" autocomplete="off" maxlength="2" aria-label="Buraco ${i + 1}, par ${course.holes[i].par}"></label>`;
+    return `<label>${i + 1}<input data-hole="${i}" class="${n === null || unusual(n) || p.doubt.includes(i + 1) ? 'doubt' : ''}" value="${n ?? ''}" inputmode="numeric" autocomplete="off" maxlength="2" aria-label="Buraco ${i + 1}, par ${course.holes[i].par}"></label>`;
   }).join('')}</div>`;
   app.innerHTML = `<a class="back" href="#/">‹ Rodadas</a><h1>Confira o cartão</h1>
     <div class="photo" tabindex="0" role="group" aria-label="Foto do cartão; arraste para ver o resto"><img src="${picture}" alt="Foto do cartão de papel"></div>
-    <p>Toque num número para corrigir. Amarelo: o leitor ficou em dúvida ou não leu. X: levantou a bola.</p>
+    <p>Toque num número para corrigir. Amarelo: confira, porque o leitor não leu, ficou em dúvida ou o número é raro (menos de 3 ou mais de 7). X: levantou a bola.</p>
     <form>${card.players.map((p, j) => `<fieldset class="read" data-player="${j}">
         <label>${j ? `Jogador ${j + 1}` : 'Jogador'}<input name="name${j}" value="${esc(p.name ?? '')}" maxlength="40" autocomplete="off"></label>
         ${nine(p, 0)}<p class="check" role="status"></p>${nine(p, 9)}<p class="check" role="status"></p><p class="check" role="status"></p>

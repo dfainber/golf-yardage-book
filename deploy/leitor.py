@@ -16,7 +16,7 @@ _lock, _used, _today = threading.Lock(), Counter(), None
 _busy = threading.BoundedSemaphore(3)
 PROMPT = """This is a photo of a golf score card. The printed rows give the holes 1-9, OUT, 10-18, IN, OUT, TOT, the yards of each tee, par and handicap. The scores are written by hand in the blank rows, one row per player, mostly in pencil: the strokes may be thin and faint or thick and smudged, and marks of an erased number may show under the last one.
 Read only what is written by hand, digit by digit, as you see it. Never change a digit to make a sum work: the sums are checked later, against the totals you read.
-holes: exactly 18 values, null where the cell is empty or cannot be read. X or LP in a cell means the player picked up the ball: give "X". A cell corrected by hand: the last value written.
+holes: exactly 18 values, null where the cell is empty or cannot be read. X or LP in a cell means the player picked up the ball: give "X". Most scores are 3 to 7; 10, 11 or 12 can happen, two digits in one cell, and nothing above 12. Use this to decide what to doubt, never to change what is written. A cell corrected by hand: the last value written.
 out, in_, total: as written by hand, null if not written. doubt: the holes you are not sure of.
 name: the player's name beside the row, or the name at the top of the card for the first row; null if there is none.
 number: what is written at Nº, at the top. scorer: who kept the card, written at Scorer, or at Attest if Scorer is empty; null when empty or only a signature that cannot be read.

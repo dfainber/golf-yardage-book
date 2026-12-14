@@ -14,7 +14,7 @@ export function showTees(app: HTMLElement, n: number): void {
   let here: Fix | undefined, taking: { tee: string; fixes: Fix[] } | undefined;
 
   app.innerHTML = `<section class="tees">
-    <header><a href="#/tees/${prev}" aria-label="Buraco ${prev}">‹</a><h1>Buraco ${n}<small>Tees · par ${hole.par}</small></h1><a href="#/tees/${next}" aria-label="Buraco ${next}">›</a></header>
+    <header><a href="#/tees/${prev}" aria-label="Buraco ${prev}">‹</a><h1><select aria-label="Escolher o buraco">${course.holes.map((_, i) => `<option value="${i + 1}"${i + 1 === n ? ' selected' : ''}></option>`).join('')}</select><small>Tees · par ${hole.par}</small></h1><a href="#/tees/${next}" aria-label="Buraco ${next}">›</a></header>
     <svg role="img" aria-label="Os tees do buraco ${n}"><image href="mapa/${String(n).padStart(2, '0')}.webp" width="${maps.width}" height="${maps.height}"/><g></g></svg>
     <p>Pare na placa do tee (sem placa, no meio dele) e toque na cor.</p>
     <div class="pair">${TEE_LIST.map(({ name, color }) => `<button data-tee="${name}"><i style="background:${color}"></i><span></span></button>`).join('')}</div>
@@ -25,6 +25,8 @@ export function showTees(app: HTMLElement, n: number): void {
 
   const svg = app.querySelector('svg')!, layer = svg.querySelector('g')!, said = app.querySelector('.said')!;
   const undo = app.querySelector<HTMLButtonElement>('.undo')!, send = app.querySelector<HTMLButtonElement>('.send')!;
+  const pick = app.querySelector('select')!;
+  pick.addEventListener('change', () => { location.hash = `#/tees/${pick.value}`; });
   const buttons = [...app.querySelectorAll<HTMLButtonElement>('[data-tee]')];
   const at = (f: Fix): P => toMap(h, f.lat, f.lon);
 
@@ -39,6 +41,7 @@ export function showTees(app: HTMLElement, n: number): void {
       const old = h.tees[key as keyof typeof h.tees], mark = mine[name];
       return mark ? `<path d="M${old}L${at(mark)}" stroke="#000" stroke-width="${2 * px}"/>${dot(old, 5, color, '#000', 1)}${dot(at(mark), 11, color, '#000', 3)}` : dot(old, 7, color, '#000', 1.5);
     }).join('') + (here ? dot(at(here), 8, '#1d6fe0', '#fff', 3) : '');
+    [...pick.options].forEach((o, i) => { const done = Object.keys(marks[i + 1] ?? {}).length; o.textContent = `Buraco ${i + 1}${done ? ` · ${done === TEE_LIST.length ? '✓' : `${done} de ${TEE_LIST.length}`}` : ''}`; });
     buttons.forEach((b) => {
       const name = b.dataset.tee!, mark = mine[name];
       b.disabled = !!taking;

@@ -2,6 +2,7 @@ import './style.css';
 import { allRounds, getRound } from './db';
 import { showCard, showHistory, showNewRound, today } from './ui/history';
 import { leaveMap, showCourse, showMap } from './ui/map';
+import { showPaper } from './ui/paper';
 import { showHole } from './ui/score';
 import { showTees } from './ui/tees';
 
@@ -31,6 +32,7 @@ async function route(): Promise<void> {
   else if (round && screen === 'campo') showCourse(app, round, holeOf(tab));
   else if (round) showCard(app, round);
   else if (view === 'tees') showTees(app, holeOf(id) ?? 1);
+  else if (view === 'papel') await showPaper(app);
   else if (view === 'nova') await showNewRound(app);
   else await showHistory(app);
   scrollTo(0, 0);

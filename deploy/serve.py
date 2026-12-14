@@ -1,4 +1,5 @@
 """Static files on localhost, the Cloudflare tunnel is in front: serve.py <folder> [port]."""
+import os
 import re
 import sys
 from datetime import datetime, timedelta, timezone
@@ -7,6 +8,9 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 COUNT = Path(sys.argv[1]).resolve().with_suffix(".count")  # next to the site, so publishing does not touch it
+MAX_PHOTO = 3_000_000
+if os.environ.get("ANTHROPIC_API_KEY"): import leitor   # without a key the app does not offer to read cards
+else: leitor = None
 MAX_COUNT = 5_000_000  # shortcut: stops counting at 5 MB (some 300,000 lines); start a new file if it ever gets there
 
 
@@ -29,8 +33,34 @@ class Handler(SimpleHTTPRequestHandler):
         city, state, country = (re.sub(r"[^\w .'-]", "", self.headers.get(h, "").encode("latin-1", "ignore").decode("utf-8", "ignore"))[:40].strip() for h in ("Cf-Ipcity", "Cf-Region-Code", "Cf-Ipcountry"))
         return f"{city}, {state if country == 'BR' else country}" if city else ""
 
+    def do_GET(self):
+        """/cartao says whether paper cards can be read here."""
+        if self.path != "/cartao": return super().do_GET()
+        if not leitor: return self.send_error(404)
+        self.send_response(204)
+        self.end_headers()
+
+    def read_card(self):
+        """The photo of a paper card in, its numbers out. The photo is not written anywhere."""
+        size = self.headers.get("Content-Length", "")
+        if not leitor: return self.send_error(404)
+        if not size.isdecimal() or not 0 < int(size) <= MAX_PHOTO or self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin": return self.send_error(400)
+        photo = self.rfile.read(int(size))
+        if not photo.startswith(b"\xff\xd8"): return self.send_error(400)
+        try: found = leitor.read(photo, self.headers.get("Cf-Connecting-Ip", "")).encode()
+        except leitor.Full: return self.send_error(429)
+        except Exception as error:   # whatever happens to the reader, the app offers to type the numbers
+            print("leitor:", type(error).__name__, getattr(error, "status_code", ""), file=sys.stderr, flush=True)
+            return self.send_error(502)
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(found)))
+        self.end_headers()
+        self.wfile.write(found)
+
     def do_POST(self):
         """/conta, the visit counter: keeps the day, one known word and, for a phone's first visit of the week, its city."""
+        if self.path == "/cartao": return self.read_card()
         size = self.headers.get("Content-Length", "")
         word = self.rfile.read(int(size)).decode("ascii", "replace") if self.path == "/conta" and size.isdecimal() and int(size) < 100 else ""
         if word not in {"abriu", "primeira", *(p.name for p in Path(self.directory, "pdfs").glob("*.pdf"))}: return self.send_error(400)

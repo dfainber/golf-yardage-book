@@ -5,6 +5,7 @@ import { offline } from '../../../shared/campo.js';
 import { makeBackup, missing, readBackup } from '../backup';
 import { allRounds, deleteRound, patchRound, restoreRounds, saveRound } from '../db';
 import { allNotes, saveNotes } from '../memory';
+import { canRead, dropPhoto, photoOf } from '../paper';
 import maps from '@course/map.json';
 import { BASE, decimal, handicapText, newRound, parseHi, TEES, theirScores, toCsv, totals, type Round, type Tee } from '../round';
 import type { Gross } from '../whs';
@@ -18,6 +19,7 @@ const dash = (x: number | string | null) => (x === null || x === '' ? '—' : x)
 async function removeRound(round: Round): Promise<boolean> {
   if (!confirm(`Apagar a rodada de ${dateText(round.date)}? Não dá para desfazer.`)) return false;
   await deleteRound(round.id);
+  void dropPhoto(round.id);
   return true;
 }
 
@@ -46,6 +48,7 @@ export async function showHistory(app: HTMLElement, message = ''): Promise<void>
     <h1>${esc(club.short)} GPS</h1>
     ${install ? '<button id="to-install">Instalar no celular</button>' : ''}
     <a class="button primary" href="#/nova">Nova rodada</a>
+    <a class="button maps" id="paper" href="#/papel" hidden>Ler cartão de papel</a>
     <p class="hint" id="offline" role="status"></p>
     <a class="button maps" href="#/campo">Mapa do campo</a>
     ${rounds.length ? '' : '<p>Nenhuma rodada ainda.</p>'}
@@ -67,6 +70,7 @@ export async function showHistory(app: HTMLElement, message = ''): Promise<void>
     <p class="version">Versão de ${__VERSION__}<br>Contamos só quantas vezes o app é aberto e a cidade aproximada, sem saber por quem.</p>`;
 
   offline(app.querySelector('#offline')!, FILES());
+  void canRead().then((yes) => app.querySelector('#paper')?.toggleAttribute('hidden', !yes));
   app.querySelector('#to-install')?.addEventListener('click', () => install?.());
 
   app.querySelectorAll<HTMLElement>('.trash').forEach((button) => button.addEventListener('click', async () => {
@@ -181,14 +185,14 @@ export function openOver(sheet: Sheet, round: Round, done: () => void): void {
 
 export function showCard(app: HTMLElement, round: Round): void {
   const t = totals(round);
-  const next = round.scores.indexOf(null), marks = round.people?.marks, others = othersOf(round.people, theirScores(round));
+  const next = round.scores.indexOf(null), marker = round.people?.marker || round.people?.marks, others = othersOf(round.people, theirScores(round));
   const par = round.holes.map((h) => h.par);
   addCardStyle();
   app.innerHTML = `
     <header class="links"><a class="back" href="#/">‹ Rodadas</a><a class="back" href="#/nova">Nova rodada</a></header>
     <h1>${dateText(round.date)} · ${TEES[round.tee]}</h1>
     <p>Handicap Index ${handicapText(round.hi, decimal(round.hi))} · Course Handicap ${handicapText(t.ch, String(t.ch))} · recebe ${handicapText(t.ph, String(t.ph))} (95%)</p>
-    ${round.people?.me || marks ? `<p>${who(round.people!.me || 'Você', round.people!.meId)}${marks ? ` · Marcador: ${who(round.people!.marker || marks, round.people!.markerId)}` : ''}</p>` : ''}
+    ${round.people?.me || marker ? `<p>${who(round.people!.me || 'Você', round.people!.meId)}${marker ? ` · Marcador: ${who(marker, round.people!.markerId)}` : ''}</p>` : ''}
     <dl class="totals">
       <div><dt>Golpes</dt><dd>${dash(t.gross)}</dd></div>
       <div><dt>Net</dt><dd>${dash(t.net)}</dd></div>
@@ -220,7 +224,11 @@ export function showCard(app: HTMLElement, round: Round): void {
     if (cell) location.hash = `#/r/${round.id}/${Number(cell.dataset.hole) + 1}`;
   });
 
-  for (const [id, sheet] of [['send', openSend], ['players', openPlayers], ['federation', openFederation]] as const) app.querySelector(`#${id}`)!.addEventListener('click', () => openOver(sheet, round, () => showCard(app, round)));
+  app.querySelector('#send')!.addEventListener('click', async () => {
+    const photo = await photoOf(round.id); // of the paper card: it goes with whatever is sent
+    openOver((card) => openSend({ ...card, photo }), round, () => showCard(app, round));
+  });
+  for (const [id, sheet] of [['players', openPlayers], ['federation', openFederation]] as const) app.querySelector(`#${id}`)!.addEventListener('click', () => openOver(sheet, round, () => showCard(app, round)));
 
   app.querySelector('#delete')!.addEventListener('click', async () => {
     if (await removeRound(round)) location.hash = '#/';

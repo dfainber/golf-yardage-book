@@ -236,9 +236,10 @@ export function cardImage({ club, date, tee, par, si, handicap, mine, theirs, pe
 }
 
 /** Hands a file to the phone's own share sheet, or downloads it. false when the person gave up. */
-export async function sendFile(file) {
-  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return true; } catch (error) { if (error.name === 'AbortError') return false; } }
-  const link = document.createElement('a'); link.href = URL.createObjectURL(file); link.download = file.name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+export async function sendFile(file, ...more) {
+  const files = [file, ...more];
+  if (navigator.canShare?.({ files })) { try { await navigator.share({ files }); return true; } catch (error) { if (error.name === 'AbortError') return false; } }
+  for (const one of files) { const link = document.createElement('a'); link.href = URL.createObjectURL(one); link.download = one.name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 60000); }
   return true;
 }
 
@@ -255,7 +256,7 @@ function openSheetOf(title, html, done, leave) {
   return (selector) => box.querySelector(selector);
 }
 const holesLeft = (list) => { const n = list.filter((s) => !s).length; return n === 1 ? 'Falta 1 buraco' : n ? `Faltam ${n} buracos` : ''; };
-const sendImage = (card) => cardImage(card).toBlob((blob) => void sendFile(new File([blob], `cartao-${card.club.id}-${card.date.split('/').reverse().join('-')}.png`, { type: 'image/png' })));
+const sendImage = (card, photo) => cardImage(card).toBlob((blob) => void sendFile(new File([blob], `cartao-${card.club.id}-${card.date.split('/').reverse().join('-')}.png`, { type: 'image/png' }), ...(photo ? [photo] : [])));
 
 /** Scores go with the person, not with the place. `from[k]`: whose old list place k gets, null for a new one; `ask`: places where somebody new finds scores already there. */
 export function seats(before, after, theirs) {
@@ -287,21 +288,29 @@ export function openPlayers({ people, theirs, save, done }) {
 }
 
 /** The card as a picture or an e-mail, of everybody or of one player. */
-export function openSend({ people, save, done, ...rest }) {
+export function openSend({ people, save, done, photo, ...rest }) {
   let now = { ...NOBODY, ...people };
   const others = othersOf(now, rest.theirs), left = holesLeft(rest.mine);
   const $ = openSheetOf('Enviar o cartão', `${left ? `<p><b>${left}</b> no seu score.</p>` : ''}${now.me ? '' : '<p>O cartão vai sem o seu nome. Para pôr, feche e toque em <b>Jogadores</b>.</p>'}
     <label class="whose" ${others.length ? '' : 'hidden'}>De quem<select name="whose"><option value="all">Todos os jogadores</option><option value="me">${now.me ? `Só ${esc(now.me)}` : 'Só o meu'}</option>${others.map((o) => `<option value="${OTHERS[o.k]}">Só ${esc(o.name)}</option>`).join('')}</select></label>
-    ${rest.club.email ? `<a class="go-fed mail club">Enviar para o clube</a><p>Abre o seu e-mail com o cartão escrito, para ${esc(rest.club.email)}. Confira e toque em enviar.</p><hr>` : ''}
-    <button class="send" type="button">Enviar em imagem</button><p>WhatsApp, e-mail ou outro app do celular.</p><hr>
+    ${rest.club.email ? `${photo ? `<button class="go-fed to-club" type="button">Enviar para o clube</button><p>Vão a foto e o cartão escrito. Escolha o seu e-mail e cole em "Para" o endereço, já copiado: <b>${esc(rest.club.email)}</b></p>` : `<a class="go-fed mail club">Enviar para o clube</a><p>Abre o seu e-mail com o cartão escrito, para ${esc(rest.club.email)}. Confira e toque em enviar.</p>`}<hr>` : ''}
+    <button class="send" type="button">Enviar em imagem</button><p>${photo ? 'Vão a foto e o cartão desenhado, por ' : ''}WhatsApp, e-mail ou outro app do celular.</p>${photo ? '' : `<hr>
     <label>E-mail de outra pessoa (fica guardado)<input name="email" type="email" inputmode="email" autocomplete="off" maxlength="80" value="${esc(now.email)}"></label>
-    <a class="go-fed mail">Escrever e-mail com o score</a>`, () => { rememberPeople(now); done(); });
+    <a class="go-fed mail">Escrever e-mail com o score</a>`}`, () => { rememberPeople(now); done(); });
   const chosen = () => cardOf({ ...rest, people: now }, $('[name=whose]').value);
-  const write = () => { const card = chosen(), { me } = card.people, mail = (to) => `mailto:${encodeURIComponent(to).replace('%40', '@')}?subject=${encodeURIComponent(`Cartão ${card.club.name} ${card.date}${me ? ` - ${me}` : ''}`)}&body=${encodeURIComponent(cardText(card).replace(/\n/g, '\r\n'))}`; $('.mail:not(.club)').href = mail(now.email); if (rest.club.email) $('.club').href = mail(rest.club.email); };
+  const title = ({ club, date, people: { me } }) => `Cartão ${club.name} ${date}${me ? ` - ${me}` : ''}`;
+  const mail = (to, card) => `mailto:${encodeURIComponent(to).replace('%40', '@')}?subject=${encodeURIComponent(title(card))}&body=${encodeURIComponent(cardText(card).replace(/\n/g, '\r\n'))}`;
+  const write = () => { const card = chosen(); for (const [a, to] of [[$('.mail:not(.club)'), now.email], [$('.mail.club'), rest.club.email]]) if (a) a.href = mail(to, card); };
   write();
+  $('.to-club')?.addEventListener('click', async () => { // a mailto link takes no attachment: the photo goes by the phone's own share sheet
+    const card = chosen();
+    navigator.clipboard?.writeText(rest.club.email).catch(() => {});
+    if (navigator.canShare?.({ files: [photo] })) return void navigator.share({ files: [photo], title: title(card), text: cardText(card) }).catch(() => {});
+    await sendFile(photo); location.href = mail(rest.club.email, card); // on a computer the photo is downloaded, to attach by hand
+  });
   $('[name=whose]').addEventListener('change', write);
-  $('[name=email]').addEventListener('input', (e) => { now = { ...now, email: e.target.value.trim() }; write(); save(now); });
-  $('.send').addEventListener('click', () => sendImage(chosen()));
+  $('[name=email]')?.addEventListener('input', (e) => { now = { ...now, email: e.target.value.trim() }; write(); save(now); });
+  $('.send').addEventListener('click', () => sendImage(chosen(), photo));
 }
 
 /** The round ready to be typed at my.cbgolfe.com.br. */

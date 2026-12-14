@@ -1,7 +1,7 @@
 export type Score = number | 'X' | null;
 export interface People { me: string; meId?: string; marks: string; marker: string; markerId: string; third?: string; fourth?: string; email?: string }
 export interface Player { name: string; id: string }
-export interface Card { club: { id: string; name: string; email?: string }; date: string; tee: string; par: number[]; si: number[]; handicap?: string; mine: Score[]; theirs: Score[][]; people: People }
+export interface Card { club: { id: string; name: string; email?: string }; date: string; tee: string; par: number[]; si: number[]; handicap?: string; mine: Score[]; theirs: Score[][]; people: People; photo?: File }
 export const OTHERS: readonly ['marks', 'third', 'fourth'];
 export function othersOf(people: People | undefined, theirs: Score[][]): { k: number; name: string; scores: Score[] }[];
 export function esc(text: unknown): string;
@@ -18,7 +18,7 @@ export function rememberPeople(people: People): void;
 export function rename(people: People, key: 'me' | 'marks' | 'marker', name: string, players: Player[]): People;
 export function knownPlayers(): Player[];
 export function addPlayers(list: Player[]): void;
-export function sendFile(file: File): Promise<boolean>;
+export function sendFile(file: File, ...more: File[]): Promise<boolean>;
 export function suggest(players: Player[], taken: string[], typed?: string): Player[];
 export function peopleFields(people: People): string;
 export function wirePeople(root: HTMLElement, people: People, changed: (people: People, picked?: string) => void): void;

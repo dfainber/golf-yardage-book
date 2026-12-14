@@ -3,6 +3,7 @@ import { allRounds, getRound } from './db';
 import { showCard, showHistory, showNewRound, today } from './ui/history';
 import { leaveMap, showCourse, showMap } from './ui/map';
 import { showHole } from './ui/score';
+import { showTees } from './ui/tees';
 
 const app = document.querySelector<HTMLElement>('#app')!;
 const RESUME = 'resume', DAY = 'resume-day'; // last screen of today's round or hole map, so a killed app reopens on the same hole
@@ -29,6 +30,7 @@ async function route(): Promise<void> {
   else if (view === 'campo') showCourse(app, undefined, holeOf(id));
   else if (round && screen === 'campo') showCourse(app, round, holeOf(tab));
   else if (round) showCard(app, round);
+  else if (view === 'tees') showTees(app, holeOf(id) ?? 1);
   else if (view === 'nova') await showNewRound(app);
   else await showHistory(app);
   scrollTo(0, 0);

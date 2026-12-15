@@ -58,7 +58,9 @@ nav .go { flex: 0 0 48px; font-size: 36px; font-weight: 400; }
 #sheet output { font-size: 64px; font-weight: 700; line-height: 1; }
 .two { grid-template-columns: 1fr 1fr !important; margin-top: 12px; }
 dialog .two button { font-size: 16px; }
-dialog .two .plain, .edits button { background: none; border: 2px solid #0f3d2e; color: #0f3d2e; }
+#old p { font-size: 20px; margin: 4px 0 16px; }
+#old button { width: 100%; min-height: 56px; margin-top: 8px; }
+dialog .two .plain, #old .plain, .edits button { background: none; border: 2px solid #0f3d2e; color: #0f3d2e; }
 /* always in sight, whatever the size of the card; one row when the phone is on its side */
 #card .acts { display: block; position: sticky; bottom: -16px; margin: 4px 0 -16px; padding: 4px 0 12px; background: #fdf9ea; }
 @media (max-height: 500px) {
@@ -113,6 +115,7 @@ dialog .wide { grid-column: span 3; font-size: 16px; }
 <button id="close" aria-label="Sair da tela cheia">✕</button>
 <p id="hint" role="status" hidden>Toque na página para ver o score e os botões</p>
 <dialog id="menu-dialog" aria-label="Ir para"><figure></figure><div></div></dialog>
+<dialog id="old" aria-label="Cartão de outro dia"><p></p><button data-new="1">Começar cartão novo</button><button class="plain">Continuar este cartão</button></dialog>
 <dialog id="card" aria-label="Cartão"><h2>Cartão</h2><div class="halves"></div><p id="unsaved" class="saved error" role="alert" hidden>Não estou conseguindo salvar neste celular. O cartão vale só enquanto o livro estiver aberto: anote em outro lugar.</p><div id="totals"></div><div id="switch"></div><div class="acts"><button id="to-send">Enviar o cartão</button><div class="two"><button class="plain" id="to-players">Jogadores</button><button class="plain" id="to-fed">Federação</button></div><div class="two"><button class="plain" id="wipe">Apagar cartão</button><button data-close>Fechar</button></div></div></dialog>
 <dialog id="sheet" aria-label="Score do buraco"><h2></h2><div id="steps"></div><p class="saved" role="status"></p><button id="to-marker">Marcar também o score de outro jogador</button><div class="two"><button class="plain" id="to-card">Ver cartão</button><button data-close>Fechar</button></div></dialog>
 <script>
@@ -160,6 +163,7 @@ const paint = () => {
   $('#card .halves').innerHTML = paperCard([numberRow('Par', PAR), numberRow('Índice', SI, false), ...statLists(stats).map(([label, list]) => numberRow(label, list)), ...players.map((p) => scoreRow(both ? (p.k ? firstName(p.name) : 'Você') : 'Score', p.scores, PAR))],
     (i) => `<button data-hole="${i}" aria-label="Buraco ${i + 1}, par ${PAR[i]}${cells((p) => `, ${both ? first(p) : 'score'} ${p.scores[i] || 'sem score'}`)}">${i + 1}</button>`);
   $('#unsaved').hidden = !unsaved;
+  $('#card h2').textContent = card.day && card.day !== today() ? `Cartão de ${card.day.slice(0, 5)}` : 'Cartão';
   $('#totals').innerHTML = cells((p) => { const played = p.scores.filter(Boolean).length; return `<p class="total"><span>${both ? `${first(p)}: ` : ''}${played === 18 ? 'Total' : `${played} de 18 buracos`}</span><span><b>${sum(p.scores) || '–'}</b> ${played ? `(${versus(p.scores)})` : ''}</span></p>`; });
 };
 const openCard = () => { $('#wipe').textContent = 'Apagar cartão'; paint(); $('#card').showModal(); };
@@ -182,7 +186,15 @@ addEventListener('storage', () => { if (!unsaved) { card = load(); paint(); } })
 const over = (sheet) => sheet({ club: {{CLUB}}, date: card.day || today(), tee: '{{TEE}}', par: PAR, si: SI, mine: card.lists[0], theirs: card.lists.slice(1), people: card.people, done: paint,
   save: (names, move) => change((c) => { c.people = names; if (move) c.lists = [c.lists[0], ...move(c.lists.slice(1)).map(eighteen)]; }) });
 $('#switch').innerHTML = statSwitch(); wireStatSwitch($('#switch'), () => paint());
-$('#score').addEventListener('click', () => (hole() < 0 ? openCard() : openSheet(hole())));
+let going = ''; // the day of an older card the golfer chose to go on with
+/** A card with scores from another day: ask before marking over it. */
+const fresh = (then) => () => {
+  if (!card.day || card.day === today() || card.day === going || !card.lists.some((list) => list.some(Boolean))) return then();
+  $('#old p').textContent = `Este cartão tem scores de ${card.day.slice(0, 5)}.`;
+  $('#old').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; $('#old').close(); if (b.dataset.new) wipe(); else going = card.day; then(); };
+  $('#old').showModal();
+};
+$('#score').addEventListener('click', fresh(() => (hole() < 0 ? openCard() : openSheet(hole()))));
 $('#to-card').addEventListener('click', () => { $('#sheet').close(); openCard(); });
 $('#to-send').addEventListener('click', () => over(openSend));
 $('#to-players').addEventListener('click', () => over(openPlayers));
@@ -195,11 +207,12 @@ $('#steps').addEventListener('click', (e) => {
   if ('undo' in b.dataset) return;
   if (who) picked = Number(who);
   if (stat) setCell(what, (c) => c.stats?.[stat][h] ?? null, (c, value) => { (c.stats ??= newStats())[stat][h] = value; }, (old) => stepStat(old, Number(by)));
-  else setCell(what, (c) => c.lists[who][h], (c, value) => { c.lists[who][h] = value; c.day ||= today(); }, (old) => (act === 'clear' || (act && old === 'X') ? 0 : act ? 'X' : old && old !== 'X' ? Math.min(19, old + Number(step)) : PAR[h])); // the first tap writes the par; below 1 clears
+  else setCell(what, (c) => c.lists[who][h], (c, value) => { c.lists[who][h] = value; c.day ||= today(); }, (old) => (act === 'clear' || (act && old === 'X') ? 0 : act ? 'X' : Math.min(19, (old && old !== 'X' ? old : PAR[h]) + Number(step)))); // the first tap is par + 1 or par − 1, as in the GPS; below 1 clears
 });
+const wipe = () => change((c) => { c.lists.forEach((list) => list.fill(0)); c.day = ''; c.stats = undefined; });
 $('#wipe').addEventListener('click', (e) => {
   if (e.target.textContent !== 'Apagar mesmo?') { e.target.textContent = 'Apagar mesmo?'; return; }
-  e.target.textContent = 'Apagar cartão'; change((c) => { c.lists.forEach((list) => list.fill(0)); c.day = ''; c.stats = undefined; });
+  e.target.textContent = 'Apagar cartão'; wipe();
   feedback.saved('');
 });
 

@@ -23,7 +23,7 @@ export function cardDate(text: string | null, today: string): string | null {
   const m = /^(\d{1,2})\s*[/.-]\s*(\d{1,2})(?:\s*[/.-]\s*(\d{4}|\d{2}))?$/.exec(text?.trim() ?? '');
   if (!m) return null;
   const day = (year: number) => `${year}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`, now = Number(today.slice(0, 4));
-  const written = m[3] ? day(m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : '';
+  const yy = Number(m[3]), written = m[3] ? day(m[3].length > 2 ? yy : 2000 + yy > now + 20 ? 1900 + yy : 2000 + yy) : ''; // 98 is 1998; 27 or 28 is a slip, and gives this year's day
   const found = written && written <= today ? written : day(now) <= today ? day(now) : day(now - 1);
   const at = new Date(`${found}T12:00:00Z`);
   return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === found && found <= today ? found : null;

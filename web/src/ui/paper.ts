@@ -22,9 +22,9 @@ export function showPaper(app: HTMLElement): void {
   app.innerHTML = `<a class="back" href="#/">‹ Rodadas</a><h1>Cartão de papel para o clube</h1>
     <p>Fotografe o cartão aberto e assinado, com os 18 buracos e os totais na foto.</p>
     <label class="button primary choose">${camera}Tirar ou escolher a foto<input type="file" accept="image/*"></label>
-    <p id="said" role="status"></p><img id="shot" alt="Foto do cartão de papel" hidden style="display:block;max-width:100%;border-radius:12px;margin:12px 0">
+    <p id="said" role="status"></p><img id="shot" alt="Foto do cartão de papel" hidden>
     <button id="to-club" class="primary" hidden>Enviar para o clube</button>
-    <p id="how" hidden>Escolha o seu e-mail e cole em "Para" o endereço, já copiado: <b>${esc(club.email)}</b></p>`;
+    <p id="how" hidden>Ao tocar em Enviar, o endereço do clube fica copiado: no e-mail, cole em "Para". <b>${esc(club.email)}</b></p>`;
   const said = app.querySelector('#said')!, input = app.querySelector('input')!, shot = app.querySelector<HTMLImageElement>('#shot')!, send = app.querySelector<HTMLButtonElement>('#to-club')!;
   let photo: File | undefined;
   input.addEventListener('change', async () => {
@@ -34,12 +34,11 @@ export function showPaper(app: HTMLElement): void {
     try { photo = new File([await shrink(file)], `cartao-de-papel-${today()}.jpg`, { type: 'image/jpeg' }); }
     catch { said.className = 'error'; said.textContent = 'Não consegui abrir esta foto. Tente outra.'; return; }
     if (shot.src) URL.revokeObjectURL(shot.src);
-    shot.src = URL.createObjectURL(photo); shot.hidden = send.hidden = false;
+    shot.src = URL.createObjectURL(photo); shot.hidden = send.hidden = false; app.querySelector<HTMLElement>('#how')!.hidden = false;
   });
   send.addEventListener('click', async () => { // a mailto link takes no attachment: the photo goes by the phone's own share sheet
     if (!photo) return;
     navigator.clipboard?.writeText(club.email).catch(() => {});
-    app.querySelector('#how')!.toggleAttribute('hidden', false);
     const title = `Cartão ${club.name} ${today().split('-').reverse().join('/')}`;
     if (navigator.canShare?.({ files: [photo] })) return void navigator.share({ files: [photo], title, text: title }).catch(() => {});
     await sendFile(photo); location.href = `mailto:${club.email}?subject=${encodeURIComponent(title)}`; // on a computer the photo is downloaded, to attach by hand

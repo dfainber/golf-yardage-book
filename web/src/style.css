@@ -152,7 +152,8 @@ textarea { display: block; width: 100%; margin-top: 4px; padding: 8px 12px; bord
 .tees .undo { min-height: 48px; }
 .tees .undo[hidden] { display: none; }
 /* a paper card read from a photo (#/papel): the photo stays in sight while the numbers are checked */
-#paper[hidden], #by-hand[hidden] { display: none; }
+#paper[hidden], #by-hand[hidden], #to-club[hidden], #shot[hidden], #how[hidden] { display: none; }
+#shot { display: block; max-width: 100%; max-height: 30vh; margin: 12px auto; object-fit: contain; border-radius: 12px; } /* a card photographed upright leaves the button on the screen */
 .photo { position: sticky; top: 0; z-index: 1; height: 32dvh; overflow: auto; border: 2px solid var(--line); border-radius: 12px; background: #000; }
 .photo img { display: block; width: 260%; }
 .choose { position: relative; }

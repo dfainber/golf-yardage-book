@@ -104,7 +104,7 @@
       navigator.serviceWorker.getRegistration().then((r) => r?.update()).catch(() => { /* no signal: next time */ });
     });
     // a new version took over right after opening: show it now, not the next time
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (updating && !testing && performance.now() - shown < 15000) location.reload(); });
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (updating && !testing && performance.now() - shown < 15000 && !document.querySelector('dialog[open], form, .choose input')) location.reload(); }); // never over what is being typed, marked or photographed
   }
 
   if (testing) {

@@ -33,12 +33,12 @@ export interface HoleScore {
   gross: Gross;
 }
 
-/** Net double bogey per hole (cap, and score of a picked-up ball), using the COURSE handicap; never above par + 5 (Rule 3.1b). null while any hole has no score. */
+/** Net double bogey per hole (cap, and score of a picked-up ball), using the COURSE handicap, however many strokes it gives (Rule 3.1b; par + 5 is only for who has no index yet, and here everybody has one). null while any hole has no score. */
 export const adjustedGross = (holes: HoleScore[], ch: number): number | null => {
   let total = 0;
   for (const { par, si, gross } of holes) {
     if (gross === null) return null;
-    const netDoubleBogey = par + 2 + Math.min(3, strokesOnHole(ch, si));
+    const netDoubleBogey = par + 2 + strokesOnHole(ch, si);
     total += gross === 'X' ? netDoubleBogey : Math.min(gross, netDoubleBogey);
   }
   return total;

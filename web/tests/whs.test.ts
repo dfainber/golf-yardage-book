@@ -78,9 +78,9 @@ describe('unfinished holes and caps', () => {
   it('never goes below 0 points', () => expect(stableford(4, 0, 9)).toBe(0));
   it('9 on a par 3 without strokes counts 5 in the AGS', () =>
     expect(adjustedGross([{ par: 3, si: 17, gross: 9 }], 8)).toBe(5));
-  it('never more than par + 5, however many strokes (Rule 3.1b)', () => {
+  it('net double bogey even past par + 5, for who has an index (Rule 3.1b)', () => {
     const par4 = (gross: Gross, ch: number) => adjustedGross([{ par: 4, si: 1, gross }], ch);
-    expect([par4('X', 54), par4('X', 66), par4(12, 66), par4('X', 10)]).toEqual([9, 9, 9, 7]);
+    expect([par4('X', 54), par4('X', 66), par4(12, 66), par4('X', 10)]).toEqual([9, 10, 10, 7]);
   });
   it('no AGS while a hole has no score', () =>
     expect(adjustedGross([{ par: 3, si: 17, gross: null }], 8)).toBeNull());

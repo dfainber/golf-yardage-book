@@ -44,9 +44,9 @@ const start = () =>
     app.textContent = 'Não consegui abrir os dados salvos neste aparelho. Feche e abra o app de novo.';
   });
 
-/** A new version took over (public/refresh.js): show it, but never in the middle of typing or marking. */
+/** A new version took over (public/refresh.js): show it, but never in the middle of typing, marking or taking the photo of the card. */
 async function renew(): Promise<void> {
-  if (document.querySelector('dialog[open], form')) { setTimeout(renew, 5000); return; }
+  if (document.querySelector('dialog[open], form, .choose input')) { setTimeout(renew, 5000); return; }
   await allRounds().catch(() => {}); // waits for a score still being saved
   location.reload();
 }

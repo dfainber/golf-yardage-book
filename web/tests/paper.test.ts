@@ -19,6 +19,7 @@ describe('card read from a photo', () => {
     expect(cardDate('24/5', '2026-03-01')).toBe('2025-05-24');
     expect(['31/2/26', 'ontem', null].map((d) => cardDate(d, '2026-12-14'))).toEqual([null, null, null]);
     expect(['20/12/26', '10/12/28', '14/12/26'].map((d) => cardDate(d, '2026-12-14'))).toEqual(['2025-12-20', '2026-12-10', '2026-12-14']); // never in the future
+    expect(cardDate('5/6/98', '2026-12-14')).toBe('1998-06-05'); // an old card, not 2098
     expect(['20/12', '30/11', '3/1'].map((d) => cardDate(d, '2027-01-05'))).toEqual(['2026-12-20', '2026-11-30', '2027-01-03']); // in January, December is last year's
     const told = (d: string | null) => dateDoubt(d, cardDate(d, '2026-12-14') ?? '2026-12-14', '2026-12-14');
     expect([told('12/12/26'), told('12/12'), told('13/10/19'), told(null)].map((t) => t.slice(0, 12))).toEqual(['', '', 'Este cartão ', 'Não li a dat']);

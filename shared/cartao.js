@@ -329,7 +329,7 @@ export function openPlayers({ people, theirs, save, done }) {
   let now = before;
   const $ = openSheetOf('Jogadores', peopleFields(now), () => {
     const from = seats(before, now, theirs).from.map((j, k) => (fresh.includes(k) ? null : j));
-    if (from.some((j, k) => j !== k)) save(now, (lists) => from.map((j, k) => (j === null ? lists[k].map(() => null) : lists[j])));
+    save(now, from.some((j, k) => j !== k) ? (lists) => from.map((j, k) => (j === null ? lists[k].map(() => null) : lists[j])) : undefined);
     rememberPeople(now); done();
   }, () => ask(seats(before, now, theirs).ask));
   const box = $('.people').parentElement;
@@ -341,7 +341,8 @@ export function openPlayers({ people, theirs, save, done }) {
     box.onclick = (e) => { const b = e.target.closest('[data-new]'); if (!b) return; if (b.dataset.new) fresh.push(k); ask(rest); };
     $('h2').focus();
   };
-  wirePeople(box, now, (names) => { now = { ...names, email: now.email }; save(now); });
+  // a name that moves somebody's scores is saved only with them, at the end: dying halfway never leaves names and scores swapped
+  wirePeople(box, now, (names) => { now = { ...names, email: now.email }; if (seats(before, now, theirs).from.every((j, k) => j === k)) save(now); });
 }
 
 /** The card as a picture or an e-mail, of everybody or of one player. */

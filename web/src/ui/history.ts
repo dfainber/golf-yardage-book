@@ -1,11 +1,11 @@
 import club from '@course/club.json';
-import { addCardStyle, addPlayers, esc, firstName, knownPlayers, lastPeople, numberRow, openFederation, openPlayers, openSend, othersOf, paperCard, peopleFields, rememberPeople, scoreRow, sendFile, sum, wirePeople, type People, type Sheet } from '../../../shared/cartao.js';
+import { addCardStyle, addPlayers, camera, esc, firstName, knownPlayers, lastPeople, numberRow, openFederation, openPlayers, openSend, othersOf, paperCard, peopleFields, rememberPeople, scoreRow, sendFile, sum, wirePeople, type People, type Sheet } from '../../../shared/cartao.js';
 import { statLists, statSwitch, wireStatSwitch } from '../../../shared/score-edit.js';
 import { offline } from '../../../shared/campo.js';
 import { makeBackup, missing, readBackup } from '../backup';
 import { allRounds, deleteRound, patchRound, restoreRounds, saveRound } from '../db';
 import { allNotes, saveNotes } from '../memory';
-import { canRead, dropPhoto, photoOf } from '../paper';
+import { dropPhoto, photoOf } from '../paper';
 import maps from '@course/map.json';
 import { BASE, decimal, handicapText, newRound, parseHi, TEES, theirScores, toCsv, totals, type Round, type Tee } from '../round';
 import type { Gross } from '../whs';
@@ -48,7 +48,7 @@ export async function showHistory(app: HTMLElement, message = ''): Promise<void>
     <h1>${esc(club.short)} GPS</h1>
     ${install ? '<button id="to-install">Instalar no celular</button>' : ''}
     <a class="button primary" href="#/nova">Nova rodada</a>
-    <a class="button maps" id="paper" href="#/papel" hidden>Ler cartão de papel</a>
+    <a class="button maps" id="paper" href="#/papel">${camera}Cartão de papel para o clube</a>
     <p class="hint" id="offline" role="status"></p>
     <a class="button maps" href="#/campo">Mapa do campo</a>
     ${rounds.length ? '' : '<p>Nenhuma rodada ainda.</p>'}
@@ -70,7 +70,6 @@ export async function showHistory(app: HTMLElement, message = ''): Promise<void>
     <p class="version">Versão de ${__VERSION__}<br>Contamos só quantas vezes o app é aberto e a cidade aproximada, sem saber por quem.</p>`;
 
   offline(app.querySelector('#offline')!, FILES());
-  void canRead().then((yes) => app.querySelector('#paper')?.toggleAttribute('hidden', !yes));
   app.querySelector('#to-install')?.addEventListener('click', () => install?.());
 
   app.querySelectorAll<HTMLElement>('.trash').forEach((button) => button.addEventListener('click', async () => {

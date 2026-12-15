@@ -13,6 +13,7 @@ export function numberRow(label: string, values: (number | null)[], adds?: boole
 export function paperCard(rows: CardRow[], hole: (i: number) => string): string;
 export function pencil(score: Score, mark: ReturnType<typeof shape>, seed: number): [path: string, width: number, opacity: number, colour: string][];
 export const look: { pencil: boolean };
+export const camera: string;
 export function mark(score: Score, par: number, seed?: number): string;
 export function addCardStyle(): void;
 export function lastPeople(): Required<People>;

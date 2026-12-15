@@ -120,6 +120,9 @@ function printed(score, par) {
 }
 export const mark = (score, par, seed = 0) => (!look.pencil ? printed(score, par) : score ? `<span class="mark l">${score}<svg viewBox="0 0 30 30" aria-hidden="true">${pencil(score, shape(score, par), seed).map(([d, w, o, ink]) => `<path d="${d}" stroke="${ink}" stroke-width="${w.toFixed(2)}" opacity="${o}"/>`).join('')}</svg></span>` : '');
 
+/** A camera, filled, with the lens in the club's orange: before the label of the buttons that take a photo. */
+export const camera = '<svg viewBox="0 0 30 24" width="1.4em" height="1.12em" aria-hidden="true" style="flex:none;margin-right:.45em;vertical-align:-.22em"><path fill="currentColor" opacity=".85" fill-rule="evenodd" d="M4 6h5l2-3h8l2 3h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM15 8a6 6 0 1 0 0 12a6 6 0 1 0 0-12z"/><circle cx="15" cy="14" r="3.6" fill="#f07f1e"/></svg>';
+
 export function addCardStyle() {
   if (document.getElementById('card-style')) return;
   const style = document.createElement('style');

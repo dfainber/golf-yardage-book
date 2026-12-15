@@ -1,7 +1,8 @@
+import club from '@course/club.json';
 import course from '@course/card.json';
-import { esc, knownPlayers, type People } from '../../../shared/cartao.js';
+import { camera, esc, knownPlayers, sendFile, type People } from '../../../shared/cartao.js';
 import { allRounds, saveRound } from '../db';
-import { cardDate, cell, check, dateDoubt, keepPhoto, tidy, unusual, type ReadCard, type ReadPlayer } from '../paper';
+import { cardDate, cell, check, dateDoubt, keepPhoto, unusual, type ReadCard, type ReadPlayer } from '../paper';
 import { BASE, decimal, handicapText, newRound, parseHi, setTheirs, TEES, type Tee } from '../round';
 import { today } from './history';
 
@@ -16,43 +17,38 @@ async function shrink(file: File): Promise<Blob> {
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('no picture'))), 'image/jpeg', 0.85));
 }
 
-/** Takes the photo, has it read, and hands everything to be checked. */
-export async function showPaper(app: HTMLElement): Promise<void> {
-  app.innerHTML = `<a class="back" href="#/">‹ Rodadas</a><h1>Ler cartão de papel</h1>
-    <p>Fotografe o cartão aberto, com os 18 buracos e os totais na foto, sem dedo sobre os números.</p>
-    <label class="button primary choose">Tirar ou escolher a foto<input type="file" accept="image/*"></label>
-    <p id="said" role="status"></p><button id="by-hand" hidden>Digitar os números olhando a foto</button>
-    <p class="hint">A foto vai para o Claude, da Anthropic, que lê os números. O nosso servidor não guarda a foto.</p>`;
-  const said = app.querySelector('#said')!, input = app.querySelector('input')!, hand = app.querySelector<HTMLButtonElement>('#by-hand')!;
+/** Takes the photo of the paper card and sends it to the club, as it is: nothing is read. */
+export function showPaper(app: HTMLElement): void {
+  app.innerHTML = `<a class="back" href="#/">‹ Rodadas</a><h1>Cartão de papel para o clube</h1>
+    <p>Fotografe o cartão aberto e assinado, com os 18 buracos e os totais na foto.</p>
+    <label class="button primary choose">${camera}Tirar ou escolher a foto<input type="file" accept="image/*"></label>
+    <p id="said" role="status"></p><img id="shot" alt="Foto do cartão de papel" hidden style="display:block;max-width:100%;border-radius:12px;margin:12px 0">
+    <button id="to-club" class="primary" hidden>Enviar para o clube</button>
+    <p id="how" hidden>Escolha o seu e-mail e cole em "Para" o endereço, já copiado: <b>${esc(club.email)}</b></p>`;
+  const said = app.querySelector('#said')!, input = app.querySelector('input')!, shot = app.querySelector<HTMLImageElement>('#shot')!, send = app.querySelector<HTMLButtonElement>('#to-club')!;
+  let photo: File | undefined;
   input.addEventListener('change', async () => {
     const [file] = input.files ?? [];
     if (!file) return;
-    input.disabled = true; hand.hidden = true; said.className = '';
-    said.textContent = 'Lendo o cartão. Leva uns 10 segundos…';
-    let photo: Blob | undefined, trouble = 'Não consegui abrir esta foto. Tente outra.';
-    try {
-      photo = await shrink(file);
-      trouble = 'O leitor não respondeu. Confira o sinal e tente de novo.';
-      const answer = await fetch('/cartao', { method: 'POST', body: photo, headers: { 'Content-Type': 'image/jpeg' } });
-      if (answer.status === 429) trouble = 'O leitor chegou ao limite por hoje.';
-      if (answer.ok) {
-        const card = tidy(await answer.json());
-        if (card.players.length) { if (said.isConnected) await review(app, photo, card); return; }
-        trouble = 'Não achei números escritos à mão. Tente uma foto mais de perto, com boa luz.';
-      }
-    } catch { /* `trouble` says it */ }
-    if (!said.isConnected) return;
-    input.disabled = false; input.value = '';
-    said.className = 'error'; said.textContent = trouble;
-    const kept = photo;
-    if (!kept) return;
-    hand.hidden = false;
-    hand.onclick = () => void review(app, kept, { number: null, scorer: null, date: null, tee: null, players: [{ name: null, holes: Array(18).fill(null), out: null, in_: null, total: null, doubt: [] }] });
+    said.className = ''; said.textContent = '';
+    try { photo = new File([await shrink(file)], `cartao-de-papel-${today()}.jpg`, { type: 'image/jpeg' }); }
+    catch { said.className = 'error'; said.textContent = 'Não consegui abrir esta foto. Tente outra.'; return; }
+    if (shot.src) URL.revokeObjectURL(shot.src);
+    shot.src = URL.createObjectURL(photo); shot.hidden = send.hidden = false;
+  });
+  send.addEventListener('click', async () => { // a mailto link takes no attachment: the photo goes by the phone's own share sheet
+    if (!photo) return;
+    navigator.clipboard?.writeText(club.email).catch(() => {});
+    app.querySelector('#how')!.toggleAttribute('hidden', false);
+    const title = `Cartão ${club.name} ${today().split('-').reverse().join('/')}`;
+    if (navigator.canShare?.({ files: [photo] })) return void navigator.share({ files: [photo], title, text: title }).catch(() => {});
+    await sendFile(photo); location.href = `mailto:${club.email}?subject=${encodeURIComponent(title)}`; // on a computer the photo is downloaded, to attach by hand
   });
 }
 
+// shortcut: the reader (POST /cartao and this check) is not reachable from the app since 2026-12-14; bring it back by calling review() from showPaper when a key is set.
 /** The photo on top and every number below it, to be corrected; the sums are compared with the ones on the paper. */
-async function review(app: HTMLElement, photo: Blob, card: ReadCard): Promise<void> {
+export async function review(app: HTMLElement, photo: Blob, card: ReadCard): Promise<void> {
   const rounds = await allRounds(), known = knownPlayers(), picture = URL.createObjectURL(photo);
   const marked = card.tee?.toLowerCase() ?? '', tee = marked in TEES ? marked : rounds[0]?.tee ?? BASE;
   const hiOf = (name: string) => { const r = name ? rounds.find((x) => same(x.people?.me ?? '', name)) : rounds[0]; return r ? handicapText(r.hi, decimal(r.hi)) : ''; };

@@ -275,7 +275,7 @@ extra('Tela cheia', () => clean(true));
 if (location.host.startsWith('yardagebook.')) {
   const gps = (label, at) => { extra(label, () => open(`${location.origin.replace('yardagebook.', 'golf.')}/?rodadas#/${at}`, '_blank')); grid.lastElementChild.style.gridColumn = '1 / -1'; };
   gps('Rodadas anteriores, no GPS', '');
-  fetch('/cartao').then((r) => { if (r.status === 204) gps('Ler cartão de papel, por foto', 'papel'); }, () => {}); // only where the server can read it
+  gps('Cartão de papel para o clube', 'papel'); grid.lastElementChild.insertAdjacentHTML('afterbegin', camera);
 }
 if (navigator.serviceWorker) { const line = document.createElement('p'); line.className = 'saved wide'; line.setAttribute('role', 'status'); grid.append(line); $('#where').addEventListener('click', () => void offline(line, ['/'])); }
 

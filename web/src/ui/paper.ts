@@ -1,7 +1,7 @@
 import course from '@course/card.json';
 import { esc, knownPlayers, type People } from '../../../shared/cartao.js';
 import { allRounds, saveRound } from '../db';
-import { cardDate, cell, check, keepPhoto, tidy, unusual, type ReadCard, type ReadPlayer } from '../paper';
+import { cardDate, cell, check, dateDoubt, keepPhoto, tidy, unusual, type ReadCard, type ReadPlayer } from '../paper';
 import { BASE, decimal, handicapText, newRound, parseHi, setTheirs, TEES, type Tee } from '../round';
 import { today } from './history';
 
@@ -57,7 +57,7 @@ async function review(app: HTMLElement, photo: Blob, card: ReadCard): Promise<vo
   const marked = card.tee?.toLowerCase() ?? '', tee = marked in TEES ? marked : rounds[0]?.tee ?? BASE;
   const hiOf = (name: string) => { const r = name ? rounds.find((x) => same(x.people?.me ?? '', name)) : rounds[0]; return r ? handicapText(r.hi, decimal(r.hi)) : ''; };
   const id = (name = '') => known.find((p) => same(p.name, name))?.id ?? '';
-  const date = cardDate(card.date, today()), year = /\d\D+\d+\D+\d/.test(card.date ?? '');
+  const date = cardDate(card.date, today()) ?? today(), doubt = dateDoubt(card.date, date, today());
   const nine = (p: ReadPlayer, from: number) => `<div class="nine">${p.holes.slice(from, from + 9).map((n, k) => {
     const i = from + k;
     return `<label>${i + 1}<input data-hole="${i}" class="${n === null || unusual(n) || p.doubt.includes(i + 1) ? 'doubt' : ''}" value="${n ?? ''}" inputmode="numeric" autocomplete="off" maxlength="2" aria-label="Buraco ${i + 1}, par ${course.holes[i].par}"></label>`;
@@ -72,8 +72,8 @@ async function review(app: HTMLElement, photo: Blob, card: ReadCard): Promise<vo
         ${card.players.length > 1 ? '<button type="button" class="drop">Tirar este jogador</button>' : ''}</fieldset>`).join('')}
       <label>Nº Federação do primeiro jogador (Nº)<input name="number" value="${esc(card.number ?? id(card.players[0].name ?? ''))}" maxlength="20" autocomplete="off"></label>
       <label>Marcador, quem anotou o cartão (Scorer)<input name="scorer" value="${esc(card.scorer ?? card.players[1]?.name ?? '')}" maxlength="40" autocomplete="off"></label>
-      <label>Data (Date)<input name="date" type="date" required max="${today()}" value="${date ?? today()}"></label>
-      ${date && year ? '' : `<p class="error">${date ? 'O cartão não diz o ano. Confira.' : 'Não li a data no cartão; pus a de hoje. Confira.'}</p>`}
+      <label>Data (Date)<input name="date" type="date" required max="${today()}" value="${date}"></label>
+      ${doubt ? `<p class="error">${doubt}</p>` : ''}
       <label>Tee<select name="tee">${Object.entries(TEES).map(([id, name]) => `<option value="${id}" ${id === tee ? 'selected' : ''}>${name}</option>`).join('')}</select></label>
       ${marked in course.tees && !(marked in TEES) ? '<p class="error">O tee marcado no papel ainda não existe no app.</p>' : ''}
       <label>Handicap Index do primeiro jogador<input name="hi" required autocomplete="off" inputmode="text" placeholder="10,4" value="${hiOf(card.players[0].name ?? '')}"></label>

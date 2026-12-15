@@ -11,7 +11,9 @@ export interface CardRow { label: string; score?: boolean; values: (Score | unde
 export function scoreRow(label: string, scores: Score[], par: number[]): CardRow;
 export function numberRow(label: string, values: (number | null)[], adds?: boolean): CardRow;
 export function paperCard(rows: CardRow[], hole: (i: number) => string): string;
-export function mark(score: Score, par: number): string;
+export function pencil(score: Score, mark: ReturnType<typeof shape>, seed: number): [path: string, width: number, opacity: number, colour: string][];
+export const look: { pencil: boolean };
+export function mark(score: Score, par: number, seed?: number): string;
 export function addCardStyle(): void;
 export function lastPeople(): Required<People>;
 export function rememberPeople(people: People): void;

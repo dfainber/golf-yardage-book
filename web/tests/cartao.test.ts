@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest';
-import { cardOf, numberRow, paperCard, scoreRow, cardText, lastPeople, rememberPeople, rename, shape, suggest } from '../../shared/cartao.js';
+import { cardOf, numberRow, paperCard, scoreRow, cardText, lastPeople, look, mark, rememberPeople, rename, shape, suggest } from '../../shared/cartao.js';
 
 const store = new Map<string, string>();
 beforeEach(() => {
@@ -67,7 +67,7 @@ test('the card as on paper: two nines, one line per player, with their sums', ()
   expect(html).toContain('[17]');
   expect(html).not.toContain('<Ana');
   expect(html.match(/Ana/g)).toHaveLength(2);
-  expect([...html.matchAll(/<td class="sum">(\d*)</g)].map((m) => m[1])).toEqual(['', '45', '', '']);
+  expect([...html.matchAll(/<td class="sum">(?:<span class="mark l">)?(\d*)</g)].map((m) => m[1])).toEqual(['', '45', '', '']);
 });
 
 test('the card of one player only', () => {
@@ -80,4 +80,22 @@ test('the card of one player only', () => {
   expect(beto).toMatch(/Jogador: Beto \(nº 2\)\nMarcador: Ana \(nº 1\)\n[^]*Buraco 1 \(par 4\): 5\n[^]*Total: 90$/);
   expect(beto).not.toContain('HI 10');
   expect(cardText(cardOf(card, 'third'))).toMatch(/Jogador: Caio\nMarcador: –\n[^]*Total: 108$/);
+});
+
+test('every score can be written in pencil, and always comes out the same', () => {
+  for (const s of [...Array(19).keys()].map((n) => n + 1).concat(40, 126)) for (const par of [3, 4, 5, s]) expect(mark(s, par, 7)).toMatch(new RegExp(`^<span class="mark l">${s}<svg.*</svg></span>$`));
+  expect(mark('X', 4, 7)).toContain('>X<svg');
+  expect(mark(null, 4)).toBe('');
+  expect(mark(6, 4, 7)).toBe(mark(6, 4, 7));
+  expect(mark(6, 4, 7)).not.toBe(mark(6, 4, 8));
+  expect(mark(6, 4, 7)).not.toContain('NaN');
+});
+
+test('the printed look is still there, one switch away', () => {
+  look.pencil = false;
+  try {
+    expect(mark(7, 4)).toBe('<span class="mark d over x2 more"><i>7</i></span>');
+    expect(mark(3, 4)).toBe('<span class="mark d under x1">3</span>');
+    expect(paperCard([scoreRow('Ana', Array(18).fill(5), Array(18).fill(4))], String)).toContain('<td class="sum">45</td>');
+  } finally { look.pencil = true; }
 });

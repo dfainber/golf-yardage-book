@@ -19,6 +19,7 @@ Read only what is written by hand, digit by digit, as you see it. Never change a
 holes: exactly 18 values, null where the cell is empty or cannot be read. X or LP in a cell means the player picked up the ball: give "X". Most scores are 3 to 7; 10, 11 or 12 can happen, two digits in one cell, and nothing above 12. Use this to decide what to doubt, never to change what is written. A cell corrected by hand: the last value written.
 out, in_, total: as written by hand, null if not written. doubt: the holes you are not sure of.
 name: the player's name beside the row, or the name at the top of the card for the first row; null if there is none.
+Which rows are players: players often note the score of their bets with each other in another row, such as +1, -2, = or AS; those rows are not players and are left out. If names are written beside the rows, only the rows with a name are players (the first row counts as named when the card has a name at the top). If no row has a name beside it, only the first row is a player.
 number: what is written at Nº, at the top. scorer: who kept the card, written at Scorer, or at Attest if Scorer is empty; null when empty or only a signature that cannot be read.
 date: as written by hand, such as 24/5 or 13/10/19, or null. tee: blue, white, yellow or red, the one marked by hand, or null.
 No handwritten scores: players is empty."""

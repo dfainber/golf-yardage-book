@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardDate, cell, check, tidy, unusual } from '../src/paper';
+import { cardDate, cell, check, dateDoubt, tidy, unusual } from '../src/paper';
 
 const A = [5, 5, 4, 5, 4, 4, 3, 5, 5]; // a real card: 40 out
 
@@ -17,7 +17,11 @@ describe('card read from a photo', () => {
     expect(cardDate('13/10/19', '2026-12-14')).toBe('2019-10-13');
     expect(cardDate('24/5', '2026-12-14')).toBe('2026-05-24');
     expect(cardDate('24/5', '2026-03-01')).toBe('2025-05-24');
-    expect(['31/2/26', 'ontem', null, '20/12/26'].map((d) => cardDate(d, '2026-12-14'))).toEqual([null, null, null, null]);
+    expect(['31/2/26', 'ontem', null].map((d) => cardDate(d, '2026-12-14'))).toEqual([null, null, null]);
+    expect(['20/12/26', '10/12/28', '14/12/26'].map((d) => cardDate(d, '2026-12-14'))).toEqual(['2025-12-20', '2026-12-10', '2026-12-14']); // never in the future
+    expect(['20/12', '30/11', '3/1'].map((d) => cardDate(d, '2027-01-05'))).toEqual(['2026-12-20', '2026-11-30', '2027-01-03']); // in January, December is last year's
+    const told = (d: string | null) => dateDoubt(d, cardDate(d, '2026-12-14') ?? '2026-12-14', '2026-12-14');
+    expect([told('12/12/26'), told('12/12'), told('13/10/19'), told(null)].map((t) => t.slice(0, 12))).toEqual(['', '', 'Este cartão ', 'Não li a dat']);
   });
   it('nothing strange gets in', () => {
     const holes = [...A, 4, 0, 13, 'y', 'LP', 4, 4, 4, 4];

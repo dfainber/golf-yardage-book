@@ -18,14 +18,21 @@ export function tidy(data: unknown): ReadCard {
   return { number: text(card.number), scorer: text(card.scorer), date: text(card.date), tee: text(card.tee), players };
 }
 
-/** "13/10/19" or "24/5" (the last one that has passed) as YYYY-MM-DD; null when it is not a day. */
+/** "13/10/19" or "24/5" as YYYY-MM-DD, never in the future: without a year, or with one still to come (misread), it is the last time that day passed. null when it is not a day. */
 export function cardDate(text: string | null, today: string): string | null {
   const m = /^(\d{1,2})\s*[/.-]\s*(\d{1,2})(?:\s*[/.-]\s*(\d{4}|\d{2}))?$/.exec(text?.trim() ?? '');
   if (!m) return null;
   const day = (year: number) => `${year}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`, now = Number(today.slice(0, 4));
-  const found = m[3] ? day(m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : day(now) <= today ? day(now) : day(now - 1);
+  const written = m[3] ? day(m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : '';
+  const found = written && written <= today ? written : day(now) <= today ? day(now) : day(now - 1);
   const at = new Date(`${found}T12:00:00Z`);
   return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === found && found <= today ? found : null;
+}
+
+/** What to say under the date; nothing when it was read and is recent. */
+export function dateDoubt(read: string | null, used: string, today: string): string {
+  if (!cardDate(read, today)) return 'Não li a data no cartão; pus a de hoje. Confira.';
+  return Date.parse(today) - Date.parse(used) > 30 * 864e5 ? 'Este cartão tem mais de um mês. Confira a data.' : '';
 }
 
 /** One cell as typed: empty, 1 to 19, X or LP (both: picked up); undefined when it is none of these. */

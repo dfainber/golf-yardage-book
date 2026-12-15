@@ -1,12 +1,7 @@
 // Score card pieces shared by the GPS app (imported) and the yardage book (pasted in by livrinho/tela.py): marks, who marks whom, and the screen to type the round at the federation.
 const css = `
-.mark { display: inline-grid; place-items: center; width: 34px; height: 34px; box-sizing: border-box; border: 2px solid transparent; font-size: 20px; font-weight: 600; line-height: 1; }
-.mark.under { border-color: #c2500a; border-radius: 50%; }
-.mark.over { border-color: #0f3d2e; border-radius: 4px; }
-.mark i { display: grid; place-items: center; width: 100%; height: 100%; box-sizing: border-box; border: inherit; border-radius: inherit; font-style: normal; }
-.mark.x2 { padding: 1px; }
-.mark.more { position: relative; }
-.mark.more::after { content: '+'; position: absolute; top: -9px; right: -8px; width: 15px; height: 15px; border-radius: 50%; background: #0f3d2e; color: #fff; font-size: 14px; font-weight: 700; line-height: 14px; text-align: center; }
+.mark.l { position: relative; display: inline-block; width: 30px; height: 30px; margin: -3px -2px; color: transparent; font-size: 16px; line-height: 30px; text-align: center; vertical-align: middle; }
+.mark.l svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 /* the card as on paper: holes across, one line per player; the two nines side by side when the phone is lying down */
 .paper { display: flex; flex-direction: column; gap: 16px; margin: 12px 0; }
 .paper table { flex: 1; width: 100%; margin: 0; border-collapse: collapse; table-layout: fixed; background: #fff; color: #000; text-align: center; font-variant-numeric: tabular-nums; }
@@ -17,8 +12,17 @@ const css = `
 .paper thead :is(a, button) { display: grid; place-items: center; width: 100%; min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: #fff; font: 700 17px/1 system-ui, sans-serif; text-decoration: none; }
 .paper .score th, .paper .score td { height: 40px; }
 .paper .score td { font-size: 17px; cursor: pointer; }
-.paper .mark { width: 25px; height: 25px; border-width: 1.5px; font-size: 16px; vertical-align: middle; }
-.paper .mark.more::after { top: -8px; right: -5px; width: 12px; height: 12px; font-size: 12px; line-height: 11px; }
+.paper .mark.l { width: 27px; height: 27px; line-height: 27px; }
+.paper .sum .mark.l { width: 32px; height: 32px; margin: -4px; }
+.mark.d { display: inline-grid; place-items: center; width: 34px; height: 34px; box-sizing: border-box; border: 2px solid transparent; font-size: 20px; font-weight: 600; line-height: 1; }
+.mark.d.under { border-color: #c2500a; border-radius: 50%; }
+.mark.d.over { border-color: #0f3d2e; border-radius: 4px; }
+.mark.d i { display: grid; place-items: center; width: 100%; height: 100%; box-sizing: border-box; border: inherit; border-radius: inherit; font-style: normal; }
+.mark.d.x2 { padding: 1px; }
+.mark.d.more { position: relative; }
+.mark.d.more::after { content: '+'; position: absolute; top: -9px; right: -8px; width: 15px; height: 15px; border-radius: 50%; background: #0f3d2e; color: #fff; font-size: 14px; font-weight: 700; line-height: 14px; text-align: center; }
+.paper .mark.d { width: 25px; height: 25px; border-width: 1.5px; font-size: 16px; vertical-align: middle; }
+.paper .mark.d.more::after { top: -8px; right: -5px; width: 12px; height: 12px; font-size: 12px; line-height: 11px; }
 @media (min-width: 640px) { .paper { flex-direction: row; gap: 8px; } .paper th:first-child { width: 64px; font-size: 12px; } }
 #fed { width: min(460px, 94vw); max-height: 94dvh; overflow: auto; scroll-padding-bottom: 72px; box-sizing: border-box; margin: auto; padding: 16px; border: 0; border-radius: 20px; background: #fdf9ea; color: #0f3d2e; font: 500 16px/1.35 system-ui, sans-serif; }
 #fed::backdrop { background: #0009; }
@@ -72,10 +76,49 @@ export function shape(score, par) {
   if (typeof score !== 'number' || !score || score === par) return { kind: '', times: 0, more: false };
   return { kind: score < par ? 'under' : 'over', times: Math.min(2, Math.abs(score - par)), more: score - par > 2 };
 }
-export function mark(score, par) {
-  const { kind, times, more } = shape(score, par), inner = Math.max(0, times - 1);
-  return `<span class="mark ${kind} x${times}${more ? ' more' : ''}">${'<i>'.repeat(inner)}${score || ''}${'</i>'.repeat(inner)}</span>`;
+// Scores as if written by hand, in pencil: the same strokes for the screen (SVG) and for the picture (Path2D), in a box of 30 x 30. Points of each digit from 0 to 100.
+const LEAD = '#2b2b33', INK = { under: '#c8202b', over: '#1d4fa8' }; // circles in red pencil, boxes in blue
+const DIGITS = {
+  0: ['50,2 22,18 12,52 24,88 50,98 78,84 88,48 74,14 46,3'],
+  1: ['30,24 56,2 53,50 50,99'],
+  2: ['16,24 34,4 64,3 80,24 66,52 36,78 12,97 48,92 90,95'],
+  3: ['18,10 48,1 76,14 70,36 42,47 72,54 84,76 62,97 32,97 12,84'],
+  4: ['36,2 24,30 12,60 50,61 92,56', '70,28 66,62 62,101'],
+  5: ['30,6 26,28 22,46 50,38 78,50 82,74 62,95 34,98 12,86', '30,6 56,6 84,2'],
+  6: ['70,2 40,22 20,54 20,82 42,98 70,92 80,70 62,54 36,60 21,76'],
+  7: ['12,8 48,7 88,3 64,44 44,100'],
+  8: ['72,16 48,2 24,14 30,36 58,52 80,74 62,97 32,96 18,76 38,54 66,36 74,17'],
+  9: ['78,24 54,4 26,14 20,36 42,50 70,38 79,20 76,56 66,100'],
+  X: ['12,6 48,50 90,97', '86,3 50,48 10,99'],
+};
+const random = (seed) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 - 0.5; };
+/** A soft line through the points (Catmull-Rom). */
+const soft = (p) => p.slice(1).reduce((d, b, i) => { const a = p[i], o = p[i - 1] ?? a, n = p[i + 2] ?? b, f = (v) => v.toFixed(1); return `${d}C${f(a[0] + (b[0] - o[0]) / 6)} ${f(a[1] + (b[1] - o[1]) / 6)} ${f(b[0] - (n[0] - a[0]) / 6)} ${f(b[1] - (n[1] - a[1]) / 6)} ${f(b[0])} ${f(b[1])}`; }, `M${p[0][0].toFixed(1)} ${p[0][1].toFixed(1)}`);
+
+/** [path, width, opacity, colour] of each stroke. The same score on the same hole always comes out the same. */
+export function pencil(score, { kind, times, more }, seed) {
+  const r = random(seed * 7919 + 13), out = []; for (let i = 0; i < 4; i++) r();
+  let ink = LEAD; const stroke = (pts, w) => { out.push([soft(pts), w, 0.88, ink]); out.push([soft(pts.map(([x, y]) => [x + r() * 0.7, y + r() * 0.7])), w * 0.55, 0.5, ink]); }; // a second, lighter pass: the grain of the lead
+  const text = String(score), h = kind ? (times > 1 ? 11.5 : 12.5) : 14, w = h * (text.length > 1 ? (kind ? 0.46 : 0.52) : 0.64), gap = w * 1.22, tilt = r() * 0.14, x0 = 15 - ((text.length - 1) * gap + w) / 2 + r(), y0 = 15 - h / 2 + r();
+  [...text].forEach((c, k) => DIGITS[c].forEach((s) => stroke(s.split(' ').map((p) => { const [x, y] = p.split(',').map(Number); return [x0 + k * gap + (x / 100) * w - ((y - 50) / 100) * h * tilt + r() * 0.5, y0 + (y / 100) * h + r() * 0.5]; }), 1.9)));
+  if (kind) ink = INK[kind];
+  for (let n = 0; n < times; n++) {
+    const R = times > 1 ? 10.6 + n * 2.9 : 11.8;
+    if (kind === 'under') { const start = r() * 2 - 2, wide = 1 + r() * 0.1; stroke(Array.from({ length: 14 }, (_, i) => { const a = start + (i / 13) * 6.75, q = R * (1 + (i / 13 - 0.5) * 0.08); return [15 + Math.cos(a) * q * wide + r() * 0.35, 15 + Math.sin(a) * q / wide + r() * 0.35]; }), 1.15); }
+    else { const c = [[-R, -R], [R, -R], [R, R], [-R, R]].map(([x, y]) => [15 + x + r() * 1.2, 15 + y + r() * 1.2]); c.forEach((a, i) => { const b = c[(i + 1) % 4], over = 0.06 + Math.abs(r()) * 0.1, dx = b[0] - a[0], dy = b[1] - a[1]; stroke([[a[0] - dx * over * 0.5, a[1] - dy * over * 0.5], [a[0] + dx / 2 + r() * 0.7, a[1] + dy / 2 + r() * 0.7], [b[0] + dx * over, b[1] + dy * over]], 1.15); }); }
+  }
+  if (more) { stroke([[31.6, -5], [31.4, 2]], 1.7); stroke([[28.1, -1.4], [35, -1.6]], 1.7); }
+  return out;
 }
+const hand = (name) => [...String(name)].reduce((n, c) => n + c.charCodeAt(0), 0) * 31; // each player's row in its own hand
+/** One score, boxed or circled. The text stays under the drawing, for whoever listens to the screen. */
+/** Which look the scores have: false brings back the printed one (kept in case people prefer it). */
+export const look = { pencil: true };
+function printed(score, par) {
+  const { kind, times, more } = shape(score, par), inner = Math.max(0, times - 1);
+  return `<span class="mark d ${kind} x${times}${more ? ' more' : ''}">${'<i>'.repeat(inner)}${score || ''}${'</i>'.repeat(inner)}</span>`;
+}
+export const mark = (score, par, seed = 0) => (!look.pencil ? printed(score, par) : score ? `<span class="mark l">${score}<svg viewBox="0 0 30 30" aria-hidden="true">${pencil(score, shape(score, par), seed).map(([d, w, o, ink]) => `<path d="${d}" stroke="${ink}" stroke-width="${w.toFixed(2)}" opacity="${o}"/>`).join('')}</svg></span>` : '');
 
 export function addCardStyle() {
   if (document.getElementById('card-style')) return;
@@ -169,11 +212,12 @@ export function wirePeople(root, people, changed) {
 export const sum = (list) => (list.includes('X') ? null : list.reduce((a, b) => a + (b || 0), 0));
 
 /** One line of the card: a player's scores, or numbers such as par and index (`adds` false: no sum). */
-export const scoreRow = (label, scores, par) => ({ label, score: true, values: scores, cells: scores.map((s, i) => mark(s, par[i])), adds: true });
+export const scoreRow = (label, scores, par) => ({ label, score: true, values: scores, cells: scores.map((s, i) => mark(s, par[i], hand(label) + i)), adds: true });
 export const numberRow = (label, values, adds = true) => ({ label, values, cells: values.map((v) => v ?? ''), adds });
 /** The card as on paper. `hole(i)` is the link or button over each column. */
 export function paperCard(rows, hole) {
-  const nine = (name, from) => `<table><thead><tr><th scope="col">Buraco</th>${[...Array(9).keys()].map((k) => `<th scope="col">${hole(from + k)}</th>`).join('')}<th scope="col" class="sum">${name}</th></tr></thead><tbody>${rows.map((r) => `<tr${r.score ? ' class="score"' : ''}><th scope="row">${esc(r.label)}</th>${r.cells.slice(from, from + 9).map((c, k) => `<td data-hole="${from + k}">${c}</td>`).join('')}<td class="sum">${(r.adds && sum(r.values.slice(from, from + 9))) || ''}</td></tr>`).join('')}</tbody></table>`;
+  const total = (r, from) => { const n = (r.adds && sum(r.values.slice(from, from + 9))) || ''; return r.score && look.pencil ? mark(n, n, hand(r.label) + from + 18) : n; };
+  const nine = (name, from) => `<table><thead><tr><th scope="col">Buraco</th>${[...Array(9).keys()].map((k) => `<th scope="col">${hole(from + k)}</th>`).join('')}<th scope="col" class="sum">${name}</th></tr></thead><tbody>${rows.map((r) => `<tr${r.score ? ' class="score"' : ''}><th scope="row">${esc(r.label)}</th>${r.cells.slice(from, from + 9).map((c, k) => `<td data-hole="${from + k}">${c}</td>`).join('')}<td class="sum">${total(r, from)}</td></tr>`).join('')}</tbody></table>`;
   return `<div class="paper">${nine('Ida', 0)}${nine('Volta', 9)}</div>`;
 }
 
@@ -218,13 +262,23 @@ export function cardImage({ club, date, tee, par, si, handicap, mine, theirs, pe
   [...Array(9).keys()].map((i) => i + 1).concat('Ida', [...Array(9).keys()].map((i) => i + 10), 'Volta', 'Total').forEach((v, k) => write(v, mid(k), y + 25, 24, '#fdf9ea'));
   y += 50; const small = (v, x, cy) => write(v, x, cy, 24);
   line('Par', par, y, 50, small); y += 50; line('Índice', si, y, 50, small, false); y += 50;
+  const draw = (v, s, x, cy, size, seed) => {
+    g.save(); g.translate(x - size / 2, cy - size / 2); g.scale(size / 30, size / 30); g.lineCap = g.lineJoin = 'round';
+    for (const [d, w, o, ink] of pencil(v, s, seed)) { g.strokeStyle = ink; g.lineWidth = w; g.globalAlpha = o; g.stroke(new Path2D(d)); }
+    g.restore();
+  };
   const scores = (label, list) => {
     line(label, list.map((v) => v || ''), y, 84, (v, x, cy, k) => {
-      const total = k === 9 || k >= 19, s = total ? { times: 0 } : shape(v, par[k < 9 ? k : k - 1]);
-      write(v, x, cy, total ? 34 : 30, '#000', 'center', 700);
-      g.lineWidth = 2.5; g.strokeStyle = s.kind === 'under' ? '#c2500a' : '#0f3d2e';
-      for (let n = 0; n < s.times; n++) { const r = 25 - n * 5; g.beginPath(); if (s.kind === 'under') g.arc(x, cy, r, 0, 7); else g.rect(x - r, cy - r, 2 * r, 2 * r); g.stroke(); }
-      if (s.more) { g.fillStyle = '#0f3d2e'; g.beginPath(); g.arc(x + 25, cy - 25, 10, 0, 7); g.fill(); write('+', x + 25, cy - 25, 20, '#fff', 'center', 700); }
+      const total = k === 9 || k >= 19;
+      if (!look.pencil) {
+        const s = total ? { times: 0 } : shape(v, par[k < 9 ? k : k - 1]);
+        write(v, x, cy, total ? 34 : 30, '#000', 'center', 700);
+        g.lineWidth = 2.5; g.strokeStyle = s.kind === 'under' ? '#c2500a' : '#0f3d2e';
+        for (let n = 0; n < s.times; n++) { const r = 25 - n * 5; g.beginPath(); if (s.kind === 'under') g.arc(x, cy, r, 0, 7); else g.rect(x - r, cy - r, 2 * r, 2 * r); g.stroke(); }
+        if (s.more) { g.fillStyle = '#0f3d2e'; g.beginPath(); g.arc(x + 25, cy - 25, 10, 0, 7); g.fill(); write('+', x + 25, cy - 25, 20, '#fff', 'center', 700); }
+        return;
+      }
+      if (v) draw(v, total ? shape(v, v) : shape(v, par[k < 9 ? k : k - 1]), x, cy, total ? 62 : 56, hand(firstName(label)) + k);
     });
     y += 84;
   };
